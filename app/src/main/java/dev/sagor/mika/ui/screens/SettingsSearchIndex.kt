@@ -244,30 +244,30 @@ fun buildSettingsSearchCatalog(): List<SettingsSearchItem> = listOf(
     ),
     SettingsSearchItem(
         id = "pitch_black",
-        title = "Use Pitch Black",
-        subtitle = "Pure AMOLED black background in Dark Mode",
+        title = "AMOLED Mode",
+        subtitle = "Pure pitch black background in Theme Mode",
         keywords = "amoled pitch black dark mode background",
         icon = MikaIcons.Moon,
         category = SettingsCategory.THEME,
-        sectionKey = "color_extras"
+        sectionKey = "theme_colors"
     ),
     SettingsSearchItem(
         id = "default_light_color",
-        title = "Default Color",
-        subtitle = "Base color used in Light Mode",
-        keywords = "default light color picker",
+        title = "Custom Color (Light)",
+        subtitle = "Custom base color used in Light Mode",
+        keywords = "custom default light color picker",
         icon = MikaIcons.Sun,
         category = SettingsCategory.THEME,
-        sectionKey = "color_extras"
+        sectionKey = "theme_colors"
     ),
     SettingsSearchItem(
         id = "default_dark_color",
-        title = "Default Color (Dark)",
-        subtitle = "Base color used in Dark Mode",
-        keywords = "default dark color picker",
+        title = "Custom Color (Dark)",
+        subtitle = "Custom base color used in Dark Mode",
+        keywords = "custom default dark color picker",
         icon = MikaIcons.Moon,
         category = SettingsCategory.THEME,
-        sectionKey = "color_extras"
+        sectionKey = "theme_colors"
     ),
 
     // Appearance

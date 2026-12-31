@@ -217,16 +217,13 @@ fun SmartPlaylistRuleEditorSheet(
                             )
                         }
                     }
-                    OutlinedTextField(
-                        value = fieldSearchQuery,
-                        onValueChange = { fieldSearchQuery = it },
-                        placeholder = { Text("Search ${RuleField.entries.size} fields...") },
-                        leadingIcon = { Icon(MikaIcons.Search, contentDescription = null, modifier = Modifier.size(18.dp)) },
-                        singleLine = true,
-                        shape = RoundedCornerShape(14.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("rule_field_search_input")
+                    dev.sagor.mika.ui.components.MikaSearchBar(
+                        query = fieldSearchQuery,
+                        onQueryChange = { fieldSearchQuery = it },
+                        placeholder = "Search ${RuleField.entries.size} fields…",
+                        inputTestTag = "rule_field_search_input",
+                        height = 48.dp,
+                        modifier = Modifier.fillMaxWidth()
                     )
                     Row(
                         modifier = Modifier

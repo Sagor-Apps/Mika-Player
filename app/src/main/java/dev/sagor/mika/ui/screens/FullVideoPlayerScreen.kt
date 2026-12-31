@@ -3170,8 +3170,8 @@ private fun VideoFullBottomSeekbar(
             inactiveTrackColor = Color.White.copy(alpha = 0.28f),
             thumbCenterColor = Color.White,
             trackHeight = 4.dp,
-            thumbRadius = if (isDragging) 7.dp else 6.dp,
-            touchHeight = 40.dp,
+            thumbRadius = 6.dp,
+            touchHeight = 48.dp,
             modifier = Modifier
                 .weight(1f)
                 .testTag("video_full_seekbar")

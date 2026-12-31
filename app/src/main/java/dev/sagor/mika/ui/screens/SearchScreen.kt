@@ -252,44 +252,16 @@ fun SearchScreen(
                             runCatching { searchFocusRequester.requestFocus() }
                             keyboardController?.show()
                         }
-                        OutlinedTextField(
-                            value = query,
-                            onValueChange = onQueryChange,
-                            placeholder = {
-                                Text(
-                                    text = "Search Anything",
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            },
-                            singleLine = true,
-                            leadingIcon = { Icon(MikaIcons.Search, contentDescription = null, modifier = Modifier.size(22.dp)) },
-                            trailingIcon = {
-                                if (query.isNotEmpty()) {
-                                    MikaTooltipIconButton(
-                                        description = "Clear search",
-                                        onClick = { onQueryChange("") }
-                                    ) {
-                                        Icon(MikaIcons.Close, contentDescription = "Clear search", modifier = Modifier.size(20.dp))
-                                    }
-                                }
-                            },
-                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                            keyboardActions = KeyboardActions(
-                                onSearch = { onCommitQuery(query) }
-                            ),
-                            shape = RoundedCornerShape(50),
-                            colors = OutlinedTextFieldDefaults.colors(
-                                focusedContainerColor = MaterialTheme.colorScheme.surface,
-                                unfocusedContainerColor = MaterialTheme.colorScheme.surface,
-                                focusedBorderColor = MaterialTheme.colorScheme.primary,
-                                unfocusedBorderColor = Color.Transparent
-                            ),
+                        dev.sagor.mika.ui.components.MikaSearchBar(
+                            query = query,
+                            onQueryChange = onQueryChange,
+                            placeholder = "Search songs, artists, albums…",
+                            inputTestTag = "search_input",
+                            focusRequester = searchFocusRequester,
+                            onSubmit = { onCommitQuery(query) },
                             modifier = Modifier
                                 .weight(1f)
                                 .padding(end = 8.dp)
-                                .focusRequester(searchFocusRequester)
-                                .testTag("search_input")
                         )
                     }
 

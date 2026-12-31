@@ -248,39 +248,14 @@ fun RadioScreen(
                         .padding(horizontal = 10.dp, vertical = 10.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    OutlinedTextField(
-                        value = searchQuery,
-                        onValueChange = viewModel::updateSearchQuery,
-                        placeholder = { Text("Search station, country, or genre") },
-                        singleLine = true,
-                        leadingIcon = {
-                            Icon(
-                                imageVector = MikaIcons.Search,
-                                contentDescription = null,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        },
-                        trailingIcon = {
-                            if (searchQuery.isNotEmpty()) {
-                                MikaTooltipIconButton(
-                                    description = "Clear search",
-                                    onClick = { viewModel.updateSearchQuery("") },
-                                    modifier = Modifier.size(48.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = MikaIcons.Close,
-                                        contentDescription = "Clear search",
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                }
-                            }
-                        },
-                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                        keyboardActions = KeyboardActions(onSearch = { viewModel.executeSearchNow() }),
-                        shape = RoundedCornerShape(16.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("radio_search_input")
+                    dev.sagor.mika.ui.components.MikaSearchBar(
+                        query = searchQuery,
+                        onQueryChange = viewModel::updateSearchQuery,
+                        placeholder = "Search station, country, or genre…",
+                        inputTestTag = "radio_search_input",
+                        onSubmit = { viewModel.executeSearchNow() },
+                        height = 48.dp,
+                        modifier = Modifier.fillMaxWidth()
                     )
 
                     Row(

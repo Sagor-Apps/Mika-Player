@@ -89,67 +89,311 @@ internal fun LazyListScope.settingsThemeCategoryItems(
     onOpenBackgrounds: () -> Unit = {}
 ) {
     item {
+        val isAmoledActive = settings.themeMode == ThemeMode.DARK && settings.usePitchBlack
+        val activeModeLabel = when {
+            isAmoledActive -> "AMOLED"
+            settings.themeMode == ThemeMode.DARK -> "Dark"
+            settings.themeMode == ThemeMode.LIGHT -> "Light"
+            else -> "System"
+        }
+        val lightCustomColor = if (settings.customAccentArgb != 0L) Color(settings.customAccentArgb.toInt()) else MaterialTheme.colorScheme.primary
+        val darkCustomColor = if (settings.customDarkAccentArgb != 0L) Color(settings.customDarkAccentArgb.toInt()) else LocalMikaColors.current.accentSecondary
+
         SettingsSectionCard(
             title = "Theme & Colors",
             highlighted = activeHighlightKey == "theme_colors"
         ) {
-            SettingsHighlightableRow(highlighted = activeHighlightKey == "theme_mode") {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Theme Mode", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+            // Compact live theme preview strip
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = when {
+                    isAmoledActive -> Color.Black
+                    settings.themeMode == ThemeMode.DARK -> Color(0xFF14171F)
+                    settings.themeMode == ThemeMode.LIGHT -> Color(0xFFF6F7FB)
+                    else -> MaterialTheme.colorScheme.surfaceContainerHigh
+                },
+                border = BorderStroke(
+                    width = 1.dp,
+                    color = accent.copy(alpha = if (isAmoledActive) 0.45f else 0.25f)
+                ),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(38.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(
+                                    Brush.linearGradient(
+                                        listOf(accent, LocalMikaColors.current.accentSecondary)
+                                    )
+                                ),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = when {
+                                    isAmoledActive -> MikaIcons.Moon
+                                    settings.themeMode == ThemeMode.LIGHT -> MikaIcons.Sun
+                                    settings.themeMode == ThemeMode.DARK -> MikaIcons.Moon
+                                    else -> MikaIcons.SystemTheme
+                                },
+                                contentDescription = null,
+                                tint = Color.White,
+                                modifier = Modifier.size(mikaScaledIcon(19.dp))
+                            )
+                        }
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                text = "$activeModeLabel Theme",
+                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                color = when {
+                                    settings.themeMode == ThemeMode.LIGHT -> Color(0xFF14171F)
+                                    settings.themeMode == ThemeMode.DARK -> Color(0xFFF4F6FA)
+                                    else -> MaterialTheme.colorScheme.onSurface
+                                },
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = if (isAmoledActive) "Pure black surfaces · OLED friendly" else "Live palette across player & library",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = when {
+                                    settings.themeMode == ThemeMode.LIGHT -> Color(0xFF5A6270)
+                                    settings.themeMode == ThemeMode.DARK -> Color(0xFFA0A8B8)
+                                    else -> MaterialTheme.colorScheme.onSurfaceVariant
+                                },
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(14.dp)
+                                .clip(CircleShape)
+                                .background(accent)
+                        )
+                        Box(
+                            modifier = Modifier
+                                .size(14.dp)
+                                .clip(CircleShape)
+                                .background(lightCustomColor)
+                                .border(1.dp, Color.White.copy(alpha = 0.55f), CircleShape)
+                        )
+                        Box(
+                            modifier = Modifier
+                                .size(14.dp)
+                                .clip(CircleShape)
+                                .background(darkCustomColor)
+                                .border(1.dp, Color.White.copy(alpha = 0.35f), CircleShape)
+                        )
+                    }
+                }
+            }
+
+            SettingsHighlightableRow(highlighted = activeHighlightKey == "theme_mode" || activeHighlightKey == "pitch_black") {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        text = "Theme Mode",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold
+                    )
+
+                    // Row 1: System sits alone on its own full-width row
+                    val isSystemSelected = settings.themeMode == ThemeMode.SYSTEM
+                    Surface(
+                        onClick = { onSetThemeMode(ThemeMode.SYSTEM) },
+                        shape = RoundedCornerShape(16.dp),
+                        color = if (isSystemSelected) {
+                            accent.copy(alpha = 0.16f)
+                        } else {
+                            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.42f)
+                        },
+                        border = BorderStroke(
+                            width = if (isSystemSelected) 1.6.dp else 1.dp,
+                            color = if (isSystemSelected) accent else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("theme_mode_SYSTEM")
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 14.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(38.dp)
+                                        .clip(CircleShape)
+                                        .background(if (isSystemSelected) accent else MaterialTheme.colorScheme.surface),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = MikaIcons.SystemTheme,
+                                        contentDescription = "System Default",
+                                        tint = if (isSystemSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(mikaScaledIcon(19.dp))
+                                    )
+                                }
+                                Column {
+                                    Text(
+                                        text = "System",
+                                        style = MaterialTheme.typography.labelLarge,
+                                        fontWeight = FontWeight.Bold,
+                                        color = if (isSystemSelected) accent else MaterialTheme.colorScheme.onSurface
+                                    )
+                                    Text(
+                                        text = "Follow device light & dark schedule",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                            if (isSystemSelected) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(24.dp)
+                                        .clip(CircleShape)
+                                        .background(accent),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = MikaIcons.Check,
+                                        contentDescription = "Selected",
+                                        tint = MaterialTheme.colorScheme.onPrimary,
+                                        modifier = Modifier.size(14.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    // Row 2: Light / Dark / Amoled sit together cleanly below
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        ThemeMode.entries.forEach { mode ->
-                            val selected = settings.themeMode == mode
-                            val modeIcon = when (mode) {
-                                ThemeMode.DARK -> MikaIcons.Moon
-                                ThemeMode.LIGHT -> MikaIcons.Sun
-                                ThemeMode.SYSTEM -> MikaIcons.SystemTheme
-                            }
-                            val shortLabel = mode.label
-                                .replace(" Mode", "")
-                                .replace(" Default", "")
+                        data class ModeTileSpec(
+                            val label: String,
+                            val icon: androidx.compose.ui.graphics.vector.ImageVector,
+                            val selected: Boolean,
+                            val testTag: String,
+                            val swatchBg: Color,
+                            val swatchRing: Color,
+                            val onClick: () -> Unit
+                        )
+                        val modeTiles = listOf(
+                            ModeTileSpec(
+                                label = "Light",
+                                icon = MikaIcons.Sun,
+                                selected = settings.themeMode == ThemeMode.LIGHT,
+                                testTag = "theme_mode_LIGHT",
+                                swatchBg = Color(0xFFF6F7FB),
+                                swatchRing = Color(0xFFD0D5E0),
+                                onClick = { onSetThemeMode(ThemeMode.LIGHT) }
+                            ),
+                            ModeTileSpec(
+                                label = "Dark",
+                                icon = MikaIcons.Moon,
+                                selected = settings.themeMode == ThemeMode.DARK && !settings.usePitchBlack,
+                                testTag = "theme_mode_DARK",
+                                swatchBg = Color(0xFF1A1E29),
+                                swatchRing = Color(0xFF394154),
+                                onClick = {
+                                    onSetUsePitchBlack(false)
+                                    onSetThemeMode(ThemeMode.DARK)
+                                }
+                            ),
+                            ModeTileSpec(
+                                label = "Amoled",
+                                icon = MikaIcons.Moon,
+                                selected = settings.themeMode == ThemeMode.DARK && settings.usePitchBlack,
+                                testTag = "theme_mode_AMOLED",
+                                swatchBg = Color(0xFF000000),
+                                swatchRing = Color(0xFF2B2F3A),
+                                onClick = {
+                                    onSetUsePitchBlack(true)
+                                    onSetThemeMode(ThemeMode.DARK)
+                                }
+                            )
+                        )
+                        modeTiles.forEach { tile ->
                             Surface(
-                                onClick = { onSetThemeMode(mode) },
-                                shape = dev.sagor.mika.ui.theme.mikaRoundedShape(),
-                                color = if (selected) {
-                                    accent.copy(alpha = 0.18f)
+                                onClick = tile.onClick,
+                                shape = RoundedCornerShape(16.dp),
+                                color = if (tile.selected) {
+                                    accent.copy(alpha = 0.16f)
                                 } else {
-                                    MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.48f)
+                                    MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.42f)
                                 },
                                 border = BorderStroke(
-                                    width = if (selected) 1.6.dp else 1.dp,
-                                    color = if (selected) accent else MaterialTheme.colorScheme.outlineVariant
+                                    width = if (tile.selected) 1.6.dp else 1.dp,
+                                    color = if (tile.selected) accent else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
                                 ),
                                 modifier = Modifier
                                     .weight(1f)
-                                    .testTag("theme_mode_${mode.name}")
+                                    .testTag(tile.testTag)
                             ) {
                                 Column(
-                                    modifier = Modifier.padding(vertical = 12.dp, horizontal = 8.dp),
+                                    modifier = Modifier.padding(vertical = 12.dp, horizontal = 6.dp),
                                     horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                    verticalArrangement = Arrangement.spacedBy(7.dp)
                                 ) {
                                     Box(
                                         modifier = Modifier
-                                            .size(36.dp)
+                                            .size(38.dp)
                                             .clip(CircleShape)
-                                            .background(if (selected) accent else MaterialTheme.colorScheme.surface),
+                                            .background(if (tile.selected) accent else tile.swatchBg)
+                                            .border(
+                                                width = if (tile.selected) 2.dp else 1.dp,
+                                                color = if (tile.selected) accent.copy(alpha = 0.35f) else tile.swatchRing,
+                                                shape = CircleShape
+                                            ),
                                         contentAlignment = Alignment.Center
                                     ) {
                                         Icon(
-                                            imageVector = modeIcon,
-                                            contentDescription = mode.label,
-                                            tint = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
-                                            modifier = Modifier.size(mikaScaledIcon(19.dp))
+                                            imageVector = tile.icon,
+                                            contentDescription = tile.label,
+                                            tint = when {
+                                                tile.selected -> MaterialTheme.colorScheme.onPrimary
+                                                tile.label == "Light" -> Color(0xFF374151)
+                                                else -> Color(0xFFE5E7EB)
+                                            },
+                                            modifier = Modifier.size(mikaScaledIcon(18.dp))
                                         )
                                     }
                                     Text(
-                                        text = shortLabel,
+                                        text = tile.label,
                                         style = MaterialTheme.typography.labelLarge,
-                                        fontWeight = FontWeight.Bold,
-                                        color = if (selected) accent else MaterialTheme.colorScheme.onSurface
+                                        fontWeight = if (tile.selected) FontWeight.Bold else FontWeight.SemiBold,
+                                        color = if (tile.selected) accent else MaterialTheme.colorScheme.onSurface,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
                                     )
                                 }
                             }
@@ -158,166 +402,280 @@ internal fun LazyListScope.settingsThemeCategoryItems(
                 }
             }
 
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
 
+            // Accent Color — refined preset swatches only (Color Picker moved to Custom Color)
             SettingsHighlightableRow(highlighted = activeHighlightKey == "accent_color") {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text("Accent Color", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                        if (settings.autoColoring) {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "Manual fallback when paused or untagged",
+                                text = "Accent Color",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = if (settings.autoColoring) {
+                                    "Preset fallback when paused or untagged"
+                                } else {
+                                    "Choose a curated signature palette"
+                                },
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                     }
-                    TextButton(
-                        onClick = onToggleCustomColorPicker,
-                        modifier = Modifier.testTag("toggle_custom_color_picker")
-                    ) {
-                        Icon(MikaIcons.Palette, null, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(4.dp))
-                        Text(
-                            text = if (showCustomColorPicker) "Hide Picker" else "Color Picker",
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
                 }
             }
 
-            LazyRow(
-                horizontalArrangement = Arrangement.spacedBy(14.dp),
-                contentPadding = PaddingValues(horizontal = 2.dp, vertical = 4.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("accent_color_row")
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.30f),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.32f)),
+                modifier = Modifier.fillMaxWidth()
             ) {
-                items(AccentPalette.options, key = { it.id }) { option ->
-                    val selected = settings.accentColorId == option.id
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        modifier = Modifier
-                            .width(66.dp)
-                            .clip(RoundedCornerShape(12.dp))
-                            .clickable { onSetAccentColor(option.id) }
-                            .padding(vertical = 4.dp)
-                            .testTag("accent_${option.id}")
-                    ) {
-                        Box(
-                            contentAlignment = Alignment.Center,
+                LazyRow(
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("accent_color_row")
+                ) {
+                    items(AccentPalette.options, key = { it.id }) { option ->
+                        val selected = settings.accentColorId == option.id
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
                             modifier = Modifier
-                                .size(48.dp)
-                                .clip(CircleShape)
-                                .background(option.color)
-                                .then(
-                                    if (selected) {
-                                        Modifier.border(3.dp, MaterialTheme.colorScheme.onBackground, CircleShape)
-                                    } else Modifier
-                                )
+                                .width(62.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                                .clickable { onSetAccentColor(option.id) }
+                                .padding(vertical = 4.dp)
+                                .testTag("accent_${option.id}")
                         ) {
-                            if (selected) {
-                                Icon(
-                                    imageVector = MikaIcons.Check,
-                                    contentDescription = option.name,
-                                    tint = if (option.color.luminance() > 0.56f) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onPrimary,
-                                    modifier = Modifier.size(mikaScaledIcon(22.dp))
-                                )
-                            }
-                        }
-                        Spacer(Modifier.height(5.dp))
-                        Text(
-                            text = option.name.substringBefore(" "),
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
-                            color = if (selected) accent else MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                }
-
-                item(key = "custom_color_chip") {
-                    val isCustomSelected = settings.accentColorId == "custom"
-                    val customPreview = if (settings.customAccentArgb != 0L) {
-                        Color(settings.customAccentArgb.toInt())
-                    } else {
-                        accent
-                    }
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        modifier = Modifier
-                            .width(66.dp)
-                            .clip(RoundedCornerShape(12.dp))
-                            .clickable {
-                                onShowCustomColorPicker()
-                                if (settings.customAccentArgb != 0L) {
-                                    onSetCustomAccentColor(settings.customAccentArgb)
-                                }
-                            }
-                            .padding(vertical = 4.dp)
-                            .testTag("accent_custom")
-                    ) {
-                        Box(
-                            contentAlignment = Alignment.Center,
-                            modifier = Modifier
-                                .size(48.dp)
-                                .clip(CircleShape)
-                                .background(
-                                    if (settings.customAccentArgb != 0L) {
-                                        Brush.linearGradient(listOf(customPreview, customPreview))
-                                    } else {
-                                        Brush.sweepGradient(
-                                            listOf(
-                                                Color(0xFFEF4444),
-                                                Color(0xFFF59E0B),
-                                                Color(0xFF10B981),
-                                                Color(0xFF1E88FF),
-                                                Color(0xFF8B5CF6),
-                                                Color(0xFFEF4444)
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier
+                                    .size(48.dp)
+                                    .clip(CircleShape)
+                                    .background(
+                                        if (selected) option.color.copy(alpha = 0.16f)
+                                        else Color.Transparent
+                                    )
+                                    .border(
+                                        width = if (selected) 2.dp else 1.dp,
+                                        color = if (selected) option.color
+                                        else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
+                                        shape = CircleShape
+                                    )
+                                    .padding(if (selected) 4.dp else 3.dp)
+                            ) {
+                                Box(
+                                    contentAlignment = Alignment.Center,
+                                    modifier = Modifier
+                                        .size(if (selected) 36.dp else 38.dp)
+                                        .clip(CircleShape)
+                                        .background(
+                                            Brush.linearGradient(
+                                                listOf(
+                                                    option.color,
+                                                    option.color.copy(alpha = 0.82f)
+                                                )
                                             )
                                         )
+                                ) {
+                                    if (selected) {
+                                        Icon(
+                                            imageVector = MikaIcons.Check,
+                                            contentDescription = option.name,
+                                            tint = if (option.color.luminance() > 0.56f) {
+                                                Color(0xFF14171F)
+                                            } else {
+                                                Color.White
+                                            },
+                                            modifier = Modifier.size(mikaScaledIcon(19.dp))
+                                        )
                                     }
-                                )
-                                .then(
-                                    if (isCustomSelected) {
-                                        Modifier.border(3.dp, MaterialTheme.colorScheme.onBackground, CircleShape)
-                                    } else Modifier
-                                )
-                        ) {
-                            Icon(
-                                imageVector = if (isCustomSelected) MikaIcons.Check else MikaIcons.Palette,
-                                contentDescription = "Custom Color Picker",
-                                tint = MaterialTheme.colorScheme.onPrimary,
-                                modifier = Modifier.size(21.dp)
+                                }
+                            }
+                            Spacer(Modifier.height(5.dp))
+                            Text(
+                                text = option.name.substringBefore(" "),
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                color = if (selected) option.color else MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
-                        Spacer(Modifier.height(5.dp))
-                        Text(
-                            text = "Custom",
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = if (isCustomSelected) FontWeight.Bold else FontWeight.SemiBold,
-                            color = if (isCustomSelected) accent else MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1
-                        )
                     }
                 }
             }
 
-            if (showCustomColorPicker) {
-                val initialColorInt = if (settings.customAccentArgb != 0L) {
-                    settings.customAccentArgb.toInt()
-                } else {
-                    accent.toArgb()
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+
+            // Promoted Custom Color section — Color Picker works ONLY for these Custom Color swatches
+            SettingsHighlightableRow(
+                highlighted = activeHighlightKey == "default_light_color" || activeHighlightKey == "default_dark_color"
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Custom Color",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = "Fine-tune separate Light & Dark colors",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Surface(
+                            onClick = onToggleCustomColorPicker,
+                            shape = RoundedCornerShape(50),
+                            color = accent.copy(alpha = 0.14f),
+                            border = BorderStroke(1.dp, accent.copy(alpha = 0.35f)),
+                            modifier = Modifier.testTag("toggle_custom_color_picker")
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Icon(
+                                    imageVector = MikaIcons.Palette,
+                                    contentDescription = null,
+                                    tint = accent,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Text(
+                                    text = "Color Picker",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = accent
+                                )
+                            }
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Surface(
+                            onClick = onOpenLightColorPicker,
+                            shape = RoundedCornerShape(14.dp),
+                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.38f),
+                            border = BorderStroke(
+                                width = if (settings.themeMode == ThemeMode.LIGHT) 1.5.dp else 1.dp,
+                                color = if (settings.themeMode == ThemeMode.LIGHT) lightCustomColor
+                                else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
+                            ),
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("default_light_color_row")
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(34.dp)
+                                        .clip(CircleShape)
+                                        .background(lightCustomColor)
+                                        .border(2.dp, MaterialTheme.colorScheme.surface, CircleShape),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = MikaIcons.Sun,
+                                        contentDescription = "Custom Color Light",
+                                        tint = if (lightCustomColor.luminance() > 0.56f) Color(0xFF14171F) else Color.White,
+                                        modifier = Modifier.size(15.dp)
+                                    )
+                                }
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = "Custom Color",
+                                        style = MaterialTheme.typography.labelLarge,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        text = "Light Mode",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1
+                                    )
+                                }
+                            }
+                        }
+
+                        Surface(
+                            onClick = onOpenDarkColorPicker,
+                            shape = RoundedCornerShape(14.dp),
+                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.38f),
+                            border = BorderStroke(
+                                width = if (settings.themeMode == ThemeMode.DARK) 1.5.dp else 1.dp,
+                                color = if (settings.themeMode == ThemeMode.DARK) darkCustomColor
+                                else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
+                            ),
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("default_dark_color_row")
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(34.dp)
+                                        .clip(CircleShape)
+                                        .background(darkCustomColor)
+                                        .border(2.dp, MaterialTheme.colorScheme.surface, CircleShape),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = MikaIcons.Moon,
+                                        contentDescription = "Custom Color Dark",
+                                        tint = if (darkCustomColor.luminance() > 0.56f) Color(0xFF14171F) else Color.White,
+                                        modifier = Modifier.size(15.dp)
+                                    )
+                                }
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = "Custom Color",
+                                        style = MaterialTheme.typography.labelLarge,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        text = "Dark Mode",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
-                AccentColorPickerCard(
-                    initialColorInt = initialColorInt,
-                    onApplyColor = { argbLong -> onSetCustomAccentColor(argbLong) }
-                )
             }
         }
     }
@@ -715,41 +1073,10 @@ internal fun ColorAndThemeExtrasCard(
                 ExtrasSwitchRow(
                     icon = MikaIcons.Disc,
                     title = "Force miniplayer to follow track colors",
-                    subtitle = "Overrides Auto Coloring, Wallpaper & Default Color",
+                    subtitle = "Overrides Auto Coloring, Wallpaper & Custom Color",
                     checked = settings.forceMiniPlayerTrackColors,
                     onCheckedChange = onToggleForceMiniPlayerTrackColors,
                     testTag = "force_miniplayer_colors_switch"
-                )
-            }
-            HorizontalDivider(modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
-            SettingsHighlightableRow(highlighted = activeHighlightKey == "pitch_black") {
-                ExtrasSwitchRow(
-                    icon = MikaIcons.Moon,
-                    title = "Use Pitch Black",
-                    subtitle = "Pure AMOLED black background in Dark Mode",
-                    checked = settings.usePitchBlack,
-                    onCheckedChange = onToggleUsePitchBlack,
-                    testTag = "pitch_black_switch"
-                )
-            }
-            SettingsHighlightableRow(highlighted = activeHighlightKey == "default_light_color") {
-                ColorSwatchSettingRow(
-                    icon = MikaIcons.Sun,
-                    title = "Default Color",
-                    subtitle = "Base color used in Light Mode",
-                    swatchColor = lightColor,
-                    onClick = onOpenLightColorPicker,
-                    testTag = "default_light_color_row"
-                )
-            }
-            SettingsHighlightableRow(highlighted = activeHighlightKey == "default_dark_color") {
-                ColorSwatchSettingRow(
-                    icon = MikaIcons.Moon,
-                    title = "Default Color (Dark)",
-                    subtitle = "Base color used in Dark Mode",
-                    swatchColor = darkColor,
-                    onClick = onOpenDarkColorPicker,
-                    testTag = "default_dark_color_row"
                 )
             }
         }

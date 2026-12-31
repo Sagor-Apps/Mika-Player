@@ -419,7 +419,7 @@ fun SettingsScreen(
     if (activeDefaultColorTarget != null) {
         val isDarkTarget = activeDefaultColorTarget == 2
         SimpleHueColorPickerDialog(
-            title = if (isDarkTarget) "Default Color (Dark)" else "Default Color",
+            title = if (isDarkTarget) "Custom Color (Dark)" else "Custom Color (Light)",
             initialArgb = if (isDarkTarget) settings.customDarkAccentArgb else settings.customAccentArgb,
             onSelectArgb = { argb ->
                 if (isDarkTarget) onSetCustomDarkAccentColor(argb) else onSetCustomAccentColor(argb)
@@ -1186,8 +1186,12 @@ fun SettingsScreen(
                                     accent = accent,
                                     activeHighlightKey = activeHighlightKey,
                                     showCustomColorPicker = showCustomColorPicker,
-                                    onToggleCustomColorPicker = { showCustomColorPicker = !showCustomColorPicker },
-                                    onShowCustomColorPicker = { showCustomColorPicker = true },
+                                    onToggleCustomColorPicker = {
+                                        activeDefaultColorTarget = if (settings.themeMode == ThemeMode.DARK) 2 else 1
+                                    },
+                                    onShowCustomColorPicker = {
+                                        activeDefaultColorTarget = if (settings.themeMode == ThemeMode.DARK) 2 else 1
+                                    },
                                     onSetThemeMode = onSetThemeMode,
                                     onSetAccentColor = onSetAccentColor,
                                     onSetCustomAccentColor = onSetCustomAccentColor,
@@ -1446,85 +1450,19 @@ private fun SettingsSearchHeader(
                 modifier = Modifier.size(mikaScaledIcon(24.dp))
             )
         }
-        Surface(
-            shape = RoundedCornerShape(12.dp),
-            color = MaterialTheme.colorScheme.surfaceContainerHigh,
-            border = BorderStroke(
-                width = 1.dp,
-                color = if (query.isNotEmpty()) accent.copy(alpha = 0.65f)
-                else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
-            ),
-            modifier = Modifier
-                .weight(1f)
-                .height(44.dp)
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(horizontal = 14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Icon(
-                    imageVector = MikaIcons.Search,
-                    contentDescription = "Search settings",
-                    tint = if (query.isNotEmpty()) accent else MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(mikaScaledIcon(18.dp))
-                )
-                Box(
-                    modifier = Modifier.weight(1f),
-                    contentAlignment = Alignment.CenterStart
-                ) {
-                    if (query.isEmpty()) {
-                        Text(
-                            text = "Search setting titles…",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.78f),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                    BasicTextField(
-                        value = query,
-                        onValueChange = onQueryChange,
-                        singleLine = true,
-                        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
-                            imeAction = androidx.compose.ui.text.input.ImeAction.Search
-                        ),
-                        keyboardActions = androidx.compose.foundation.text.KeyboardActions(
-                            onSearch = {
-                                onSubmit()
-                                keyboardController?.hide()
-                            }
-                        ),
-                        textStyle = MaterialTheme.typography.bodyMedium.copy(
-                            color = MaterialTheme.colorScheme.onSurface
-                        ),
-                        cursorBrush = SolidColor(accent),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .focusRequester(searchFocusRequester)
-                            .testTag("settings_search_input")
-                    )
-                }
-                if (query.isNotEmpty()) {
-                    Box(
-                        modifier = Modifier
-                            .size(28.dp)
-                            .clip(CircleShape)
-                            .clickable { onQueryChange("") }
-                            .testTag("settings_search_clear"),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = MikaIcons.Close,
-                            contentDescription = "Clear search",
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(16.dp)
-                        )
-                    }
-                }
-            }
-        }
+        dev.sagor.mika.ui.components.MikaSearchBar(
+            query = query,
+            onQueryChange = onQueryChange,
+            placeholder = "Search setting titles…",
+            inputTestTag = "settings_search_input",
+            clearTestTag = "settings_search_clear",
+            height = 48.dp,
+            focusRequester = searchFocusRequester,
+            onSubmit = {
+                onSubmit()
+                keyboardController?.hide()
+            },
+            modifier = Modifier.weight(1f)
+        )
     }
 }

@@ -1923,7 +1923,7 @@ class MikaViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private fun recordLastPlayedContext(song: Song, playlistId: Long?) {
-        viewModelScope.launch {
+        viewModelScope.launch(Dispatchers.IO) {
             if (song.id > 0L && !song.isLiveStream) {
                 repository.settingsDataStore.updateLastPlayedSongId(song.id)
             }

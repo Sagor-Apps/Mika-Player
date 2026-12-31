@@ -197,25 +197,13 @@ internal fun ExcludedFoldersSheet(
             }
 
             if (mergedFolders.size > 4 || searchQuery.isNotEmpty()) {
-                OutlinedTextField(
-                    value = searchQuery,
-                    onValueChange = { searchQuery = it },
-                    singleLine = true,
-                    placeholder = { Text("Search folders or paths...") },
-                    leadingIcon = {
-                        Icon(MikaIcons.Search, contentDescription = null, modifier = Modifier.size(18.dp))
-                    },
-                    trailingIcon = {
-                        if (searchQuery.isNotEmpty()) {
-                            androidx.compose.material3.IconButton(onClick = { searchQuery = "" }) {
-                                Icon(MikaIcons.Close, contentDescription = "Clear search", modifier = Modifier.size(18.dp))
-                            }
-                        }
-                    },
-                    shape = RoundedCornerShape(14.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("excluded_folders_search")
+                dev.sagor.mika.ui.components.MikaSearchBar(
+                    query = searchQuery,
+                    onQueryChange = { searchQuery = it },
+                    placeholder = "Search folders or paths…",
+                    inputTestTag = "excluded_folders_search",
+                    height = 48.dp,
+                    modifier = Modifier.fillMaxWidth()
                 )
             }
 

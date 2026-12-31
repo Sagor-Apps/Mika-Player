@@ -127,6 +127,7 @@ class PlaybackController(
     private var pendingSeekTargetMs: Long = 0L
     private var pendingSeekDeadlineElapsedMs: Long = 0L
     private var isApplyingQueue: Boolean = false
+    private var queueLoadGeneration: Long = 0L
     @Volatile
     private var isIsolatedQueueMode: Boolean = false
     private var pendingTargetSongId: Long? = null
@@ -1114,6 +1115,19 @@ class PlaybackController(
         } else {
             0L
         }
+        if (startSong != null) {
+            _playbackState.value = _playbackState.value.copy(
+                currentIndex = startIndex,
+                currentSong = startSong,
+                remainingTrackRepeats = 0,
+                errorMessage = null,
+                isIsolatedQueue = false
+            )
+            _playbackProgress.value = PlaybackProgressState(
+                positionMs = cachedResumePos,
+                durationMs = startSong.durationMs
+            )
+        }
         scope.launch {
             setQueueInternal(list, startIndex, startPositionMs = cachedResumePos, playWhenReady = true, isolated = false)
             if (startSong != null && cachedResumePos == 0L && (startSong.isVideoTrack() || startSong.meetsPositionMemoryThreshold(cachedSettings))) {
@@ -1190,21 +1204,19 @@ class PlaybackController(
             return
         }
         isIsolatedQueueMode = isolated
+        val generation = ++queueLoadGeneration
         queueSongs = songs.toMutableList()
         val startSong = queueSongs.getOrNull(startIndex)
         lastAutoResumedMediaId = startSong?.id?.toString()
         activeTrackedSong = startSong
         activeTrackedPosMs = startPositionMs
 
-        // Build MediaItems without blocking playback start on JPEG decoding or full directory listing
-        val mediaItems = withContext(Dispatchers.Default) {
-            songs.mapIndexed { idx, s ->
-                s.toMediaItem(
-                    artworkBytes = null,
-                    cachedFileNames = if (idx == startIndex) null else emptySet()
-                )
-            }
-        }
+        val useFastStartSplice = songs.size > 40 && startSong != null && !startSong.isLiveStream
+        val startItem = startSong?.toMediaItem(
+            artworkBytes = null,
+            cachedFileNames = emptySet(),
+            skipDiskLookup = true
+        )
 
         if (startPositionMs > 0L && startSong != null) {
             val now = android.os.SystemClock.elapsedRealtime()
@@ -1238,6 +1250,15 @@ class PlaybackController(
         isApplyingQueue = true
         try {
             if (startSong?.isLiveStream == true) {
+                val mediaItems = withContext(Dispatchers.Default) {
+                    songs.map { s ->
+                        s.toMediaItem(
+                            artworkBytes = null,
+                            cachedFileNames = emptySet(),
+                            skipDiskLookup = true
+                        )
+                    }
+                }
                 _liveStreamMetadata.value = null
                 _liveStreamError.value = null
                 radioReconnectJob?.cancel()
@@ -1247,7 +1268,19 @@ class PlaybackController(
                     "Switching live queue to '${startSong.title}' (index=$startIndex, count=${mediaItems.size}, uri=${startSong.contentUri}, play=$playWhenReady)"
                 )
                 player.setMediaItems(mediaItems, startIndex, androidx.media3.common.C.TIME_UNSET)
+            } else if (useFastStartSplice && startItem != null) {
+                _liveStreamError.value = null
+                player.setMediaItem(startItem, startPositionMs)
             } else {
+                val mediaItems = withContext(Dispatchers.Default) {
+                    songs.map { s ->
+                        s.toMediaItem(
+                            artworkBytes = null,
+                            cachedFileNames = emptySet(),
+                            skipDiskLookup = true
+                        )
+                    }
+                }
                 _liveStreamError.value = null
                 player.setMediaItems(mediaItems, startIndex, startPositionMs)
             }
@@ -1267,7 +1300,41 @@ class PlaybackController(
             pendingTargetSongId = null
             pendingTargetDeadlineElapsedMs = 0L
         }
-        prefetchAdjacentArtwork()
+
+        // Splice remaining queue items asynchronously so playback starts instantly without large Binder IPC stall
+        if (useFastStartSplice && startSong != null) {
+            val snapshotSongs = songs.toList()
+            val safeStartIdx = startIndex.coerceIn(0, snapshotSongs.lastIndex)
+            scope.launch {
+                val (beforeItems, afterItems) = withContext(Dispatchers.Default) {
+                    val before = snapshotSongs.subList(0, safeStartIdx).map {
+                        it.toMediaItem(artworkBytes = null, cachedFileNames = emptySet(), skipDiskLookup = true)
+                    }
+                    val after = if (safeStartIdx + 1 < snapshotSongs.size) {
+                        snapshotSongs.subList(safeStartIdx + 1, snapshotSongs.size).map {
+                            it.toMediaItem(artworkBytes = null, cachedFileNames = emptySet(), skipDiskLookup = true)
+                        }
+                    } else {
+                        emptyList()
+                    }
+                    before to after
+                }
+                if (generation != queueLoadGeneration) return@launch
+                val livePlayer = activeController() ?: return@launch
+                if (livePlayer.currentMediaItem?.mediaId != startSong.id.toString()) return@launch
+                if (afterItems.isNotEmpty()) {
+                    livePlayer.addMediaItems(afterItems)
+                }
+                if (beforeItems.isNotEmpty()) {
+                    livePlayer.addMediaItems(0, beforeItems)
+                }
+                prefetchAdjacentArtwork()
+            }
+        } else {
+            prefetchAdjacentArtwork()
+        }
+
+        ensureNotificationArtworkForCurrentSong()
         // Persist queue and snapshot cleanly: never overwrite local music queue with transient live radio items
         if (!isolated && startSong?.isLiveStream != true) {
             persistCurrentSnapshot(startPositionMs)
@@ -2803,7 +2870,8 @@ class PlaybackController(
 
     private fun Song.toMediaItem(
         artworkBytes: ByteArray?,
-        cachedFileNames: Set<String>? = null
+        cachedFileNames: Set<String>? = null,
+        skipDiskLookup: Boolean = false
     ): MediaItem {
         if (isLiveStream) {
             val cleanUrl = contentUri.trim()
@@ -2832,25 +2900,27 @@ class PlaybackController(
             }
             return itemBuilder.build()
         }
-        val trackKey = resolvedTrackKey()
-        val cachedFile = if (isVideoTrack()) {
-            dev.sagor.mika.media.VideoScanner.getValidCachedThumbnailFile(context, contentUri)
-        } else {
-            dev.sagor.mika.cache.PerTrackArtworkCache.thumbArtworkFile(context, trackKey)
-        }
-        val hasCachedFile = if (cachedFileNames != null && !isVideoTrack()) {
-            cachedFile != null && cachedFile.name in cachedFileNames
-        } else {
-            cachedFile?.exists() == true
-        }
         val metadataBuilder = MediaMetadata.Builder()
             .setTitle(title)
             .setArtist(artist)
             .setAlbumTitle(album)
         if (artworkBytes != null && artworkBytes.isNotEmpty()) {
             metadataBuilder.setArtworkData(artworkBytes, MediaMetadata.PICTURE_TYPE_FRONT_COVER)
-        } else if (hasCachedFile && cachedFile != null) {
-            metadataBuilder.setArtworkUri(Uri.fromFile(cachedFile))
+        } else if (!skipDiskLookup) {
+            val trackKey = resolvedTrackKey()
+            val cachedFile = if (isVideoTrack()) {
+                dev.sagor.mika.media.VideoScanner.getValidCachedThumbnailFile(context, contentUri)
+            } else {
+                dev.sagor.mika.cache.PerTrackArtworkCache.thumbArtworkFile(context, trackKey)
+            }
+            val hasCachedFile = if (cachedFileNames != null && !isVideoTrack()) {
+                cachedFile != null && cachedFile.name in cachedFileNames
+            } else {
+                cachedFile?.exists() == true
+            }
+            if (hasCachedFile && cachedFile != null) {
+                metadataBuilder.setArtworkUri(Uri.fromFile(cachedFile))
+            }
         }
         return MediaItem.Builder()
             .setMediaId(id.toString())

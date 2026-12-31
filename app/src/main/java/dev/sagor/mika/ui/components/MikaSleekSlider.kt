@@ -139,6 +139,7 @@ fun MikaSlimSlider(
 
     val density = LocalDensity.current
     val horizontalPadPx = with(density) { (thumbRadius + 4.dp).toPx() }
+    val latestHorizontalPadPx by rememberUpdatedState(horizontalPadPx)
     val activeBrush = remember(accentColor, secondaryColor) {
         if (accentColor == secondaryColor) null
         else Brush.horizontalGradient(listOf(accentColor, secondaryColor))
@@ -168,7 +169,7 @@ fun MikaSlimSlider(
         Canvas(
             modifier = Modifier
                 .fillMaxSize()
-                .pointerInput(horizontalPadPx) {
+                .pointerInput(Unit) {
                     val slop = viewConfiguration.touchSlop
                     awaitEachGesture {
                         val down = awaitFirstDown(requireUnconsumed = false)
@@ -176,11 +177,12 @@ fun MikaSlimSlider(
                         val startX = down.position.x
                         val startY = down.position.y
                         val widthPx = size.width.toFloat().coerceAtLeast(1f)
-                        val usablePx = (widthPx - horizontalPadPx * 2f).coerceAtLeast(1f)
+                        val padPx = latestHorizontalPadPx
+                        val usablePx = (widthPx - padPx * 2f).coerceAtLeast(1f)
 
                         fun xToValue(x: Float): Float {
                             val r = latestRange
-                            val f = ((x - horizontalPadPx) / usablePx).coerceIn(0f, 1f)
+                            val f = ((x - padPx) / usablePx).coerceIn(0f, 1f)
                             return r.start + f * (r.endInclusive - r.start)
                         }
 
@@ -188,60 +190,66 @@ fun MikaSlimSlider(
                         externalAtGestureStart = latestExternal
                         val pointerId = down.id
 
-                        while (true) {
-                            val event = awaitPointerEvent()
-                            val change = event.changes.firstOrNull { it.id == pointerId }
-                                ?: event.changes.firstOrNull()
-                                ?: break
+                        try {
+                            while (true) {
+                                val event = awaitPointerEvent()
+                                val change = event.changes.firstOrNull { it.id == pointerId }
+                                    ?: event.changes.firstOrNull()
+                                    ?: break
 
-                            if (!change.pressed || change.changedToUpIgnoreConsumed()) {
-                                val wasConsumedByOther = !dragLocked && change.isConsumed
-                                if (!wasConsumedByOther) {
-                                    val endVal = xToValue(change.position.x)
-                                    dragValue = endVal
-                                    isDragging = false
-                                    isSettling = true
-                                    settleNonce++
-                                    lastEmittedValue = endVal
-                                    lastEmitMs = SystemClock.uptimeMillis()
-                                    latestOnValueChange(endVal)
-                                    latestOnFinished?.invoke()
-                                } else {
-                                    isDragging = false
-                                }
-                                break
-                            }
-
-                            if (!dragLocked) {
-                                val dx = abs(change.position.x - startX)
-                                val dy = abs(change.position.y - startY)
-                                if (dy > slop && dy > dx * 1.15f) {
-                                    // Yield cleanly to parent vertical scroll container.
+                                if (!change.pressed || change.changedToUpIgnoreConsumed()) {
+                                    val wasConsumedByOther = !dragLocked && change.isConsumed
+                                    if (!wasConsumedByOther) {
+                                        val endVal = xToValue(change.position.x)
+                                        dragValue = endVal
+                                        isDragging = false
+                                        isSettling = true
+                                        settleNonce++
+                                        lastEmittedValue = endVal
+                                        lastEmitMs = SystemClock.uptimeMillis()
+                                        latestOnValueChange(endVal)
+                                        latestOnFinished?.invoke()
+                                    } else {
+                                        isDragging = false
+                                    }
                                     break
                                 }
-                                if (dx > slop * 0.35f) {
-                                    dragLocked = true
-                                    isDragging = true
-                                    isSettling = false
+
+                                if (!dragLocked) {
+                                    val dx = abs(change.position.x - startX)
+                                    val dy = abs(change.position.y - startY)
+                                    if (dy > slop && dy > dx * 1.15f) {
+                                        // Yield cleanly to parent vertical scroll container.
+                                        break
+                                    }
+                                    if (dx > slop * 0.35f) {
+                                        dragLocked = true
+                                        isDragging = true
+                                        isSettling = false
+                                        change.consume()
+                                        val nextVal = xToValue(change.position.x)
+                                        dragValue = nextVal
+                                        lastEmittedValue = nextVal
+                                        lastEmitMs = SystemClock.uptimeMillis()
+                                        latestOnValueChange(nextVal)
+                                    }
+                                } else if (change.positionChanged()) {
                                     change.consume()
                                     val nextVal = xToValue(change.position.x)
                                     dragValue = nextVal
-                                    lastEmittedValue = nextVal
-                                    lastEmitMs = SystemClock.uptimeMillis()
-                                    latestOnValueChange(nextVal)
+                                    val now = SystemClock.uptimeMillis()
+                                    val rSpan = (latestRange.endInclusive - latestRange.start).coerceAtLeast(0.0001f)
+                                    val throttle = latestThrottleMs
+                                    if (throttle <= 0L || (now - lastEmitMs >= throttle && abs(nextVal - lastEmittedValue) >= rSpan * 0.0015f)) {
+                                        lastEmitMs = now
+                                        lastEmittedValue = nextVal
+                                        latestOnValueChange(nextVal)
+                                    }
                                 }
-                            } else if (change.positionChanged()) {
-                                change.consume()
-                                val nextVal = xToValue(change.position.x)
-                                dragValue = nextVal
-                                val now = SystemClock.uptimeMillis()
-                                val rSpan = (latestRange.endInclusive - latestRange.start).coerceAtLeast(0.0001f)
-                                val throttle = latestThrottleMs
-                                if (throttle <= 0L || (now - lastEmitMs >= throttle && abs(nextVal - lastEmittedValue) >= rSpan * 0.0015f)) {
-                                    lastEmitMs = now
-                                    lastEmittedValue = nextVal
-                                    latestOnValueChange(nextVal)
-                                }
+                            }
+                        } finally {
+                            if (dragLocked) {
+                                isDragging = false
                             }
                         }
                     }
