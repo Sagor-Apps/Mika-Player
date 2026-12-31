@@ -34,6 +34,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -61,8 +62,12 @@ import dev.sagor.mika.ui.screens.settings.SettingsSwitchRowWithSubtitle
 import dev.sagor.mika.ui.screens.settings.components.ConfirmClearAction
 import dev.sagor.mika.ui.theme.LocalMikaColors
 import dev.sagor.mika.ui.theme.mikaScaledIcon
+import dev.sagor.mika.cache.CacheStorage
 import dev.sagor.mika.util.AppStorageManager
 import dev.sagor.mika.util.Formatters
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 private data class StorageCacheCategoryRow(
     val title: String,
@@ -560,19 +565,47 @@ private fun StorageRootFolderCard(
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
+    val scope = rememberCoroutineScope()
     var hasAccess by remember { mutableStateOf(AppStorageManager.hasAllFilesAccess()) }
     var folderExists by remember { mutableStateOf(hasAccess && AppStorageManager.appRootFolder().isDirectory) }
+    var isMigrating by remember { mutableStateOf(false) }
+    var migrationNote by remember { mutableStateOf<String?>(null) }
     var showRationale by remember { mutableStateOf(false) }
+
+    fun syncAndMigrateRootFolder() {
+        val granted = AppStorageManager.hasAllFilesAccess()
+        hasAccess = granted
+        if (!granted) {
+            folderExists = false
+            migrationNote = null
+            return
+        }
+        scope.launch {
+            isMigrating = true
+            val result = withContext(Dispatchers.IO) {
+                AppStorageManager.ensureDefaultSubfolders()
+                CacheStorage.migrateFallbackToAppRootIfGrantedSync(context)
+            }
+            folderExists = AppStorageManager.appRootFolder().isDirectory
+            migrationNote = when {
+                result.migratedCount > 0 -> {
+                    val fileWord = if (result.migratedCount == 1) "file" else "files"
+                    "Moved ${result.migratedCount} existing $fileWord to Mika Player folder"
+                }
+                result.removedDuplicates > 0 -> {
+                    val dupWord = if (result.removedDuplicates == 1) "duplicate" else "duplicates"
+                    "Cleaned up ${result.removedDuplicates} $dupWord from app storage"
+                }
+                else -> migrationNote
+            }
+            isMigrating = false
+        }
+    }
 
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
-                val granted = AppStorageManager.hasAllFilesAccess()
-                hasAccess = granted
-                if (granted) {
-                    AppStorageManager.ensureDefaultSubfolders()
-                }
-                folderExists = granted && AppStorageManager.appRootFolder().isDirectory
+                syncAndMigrateRootFolder()
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -629,17 +662,24 @@ private fun StorageRootFolderCard(
                 verticalArrangement = Arrangement.spacedBy(2.dp)
             ) {
                 Text(
-                    text = AppStorageManager.APP_ROOT_DISPLAY_PATH,
+                    text = if (hasAccess) {
+                        "Using Mika Player folder"
+                    } else {
+                        "Using app-internal storage"
+                    },
                     style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.testTag("storage_root_folder_status")
                 )
                 Text(
                     text = when {
-                        hasAccess && folderExists -> "Active · Backups, Artworks, Lyrics & Backgrounds"
+                        isMigrating -> "Moving existing files to ${AppStorageManager.APP_ROOT_DISPLAY_PATH}"
+                        hasAccess && !migrationNote.isNullOrBlank() -> migrationNote.orEmpty()
+                        hasAccess && folderExists -> "${AppStorageManager.APP_ROOT_DISPLAY_PATH} · Backups, Lyrics, Backgrounds & Artworks"
                         hasAccess -> "Permission granted · Tap below to create folder"
-                        else -> "All Files Access required to create root folder"
+                        else -> "Grant All Files Access to manage backups, lyrics & backgrounds in file managers"
                     },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -665,26 +705,35 @@ private fun StorageRootFolderCard(
         Button(
             onClick = {
                 if (hasAccess) {
-                    AppStorageManager.ensureDefaultSubfolders()
-                    folderExists = AppStorageManager.appRootFolder().isDirectory
+                    syncAndMigrateRootFolder()
                 } else {
                     showRationale = true
                 }
             },
+            enabled = !isMigrating,
             shape = RoundedCornerShape(12.dp),
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = 48.dp)
                 .testTag("storage_root_folder_action_button")
         ) {
-            Text(
-                text = when {
-                    !hasAccess -> "Grant All Files Access"
-                    folderExists -> "Verify Root Folder"
-                    else -> "Create Root Folder"
-                },
-                fontWeight = FontWeight.Bold
-            )
+            if (isMigrating) {
+                CircularProgressIndicator(
+                    strokeWidth = 2.dp,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(text = "Migrating Files…", fontWeight = FontWeight.Bold)
+            } else {
+                Text(
+                    text = when {
+                        !hasAccess -> "Grant All Files Access"
+                        folderExists -> "Verify Root Folder"
+                        else -> "Create Root Folder"
+                    },
+                    fontWeight = FontWeight.Bold
+                )
+            }
         }
     }
 }

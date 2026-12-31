@@ -311,5 +311,104 @@ object CacheStorage {
             runCatching { legacyDir.delete() }
         }
     }
+
+    data class StorageRootMigrationResult(
+        val migratedCount: Int = 0,
+        val removedDuplicates: Int = 0
+    )
+
+    private val rootMigrationLock = Any()
+
+    private val fallbackToRootSubfolders = listOf(
+        "backup" to AppStorageManager.SUBFOLDER_BACKUPS,
+        "custom_lyrics" to AppStorageManager.SUBFOLDER_LYRICS,
+        "backgrounds" to AppStorageManager.SUBFOLDER_BACKGROUNDS,
+        "artworks" to AppStorageManager.SUBFOLDER_ARTWORKS
+    )
+
+    suspend fun migrateFallbackToAppRootIfGranted(
+        context: Context
+    ): StorageRootMigrationResult = withContext(Dispatchers.IO) {
+        migrateFallbackToAppRootIfGrantedSync(context)
+    }
+
+    /**
+     * Migrates user-facing files from app-specific fallback folders (`backup`, `custom_lyrics`,
+     * `backgrounds`, `artworks`) into `/storage/emulated/0/Mika Player/<Subfolder>/` when All
+     * Files Access is granted. Uses copy-then-delete and never overwrites an existing non-empty
+     * destination file; any duplicate left in the fallback folder is removed so nothing exists in
+     * both locations.
+     */
+    fun migrateFallbackToAppRootIfGrantedSync(
+        context: Context,
+        fallbackBaseDir: File = baseDir(context.applicationContext ?: context),
+        rootDir: File? = AppStorageManager.ensureAppRootFolder()
+    ): StorageRootMigrationResult = synchronized(rootMigrationLock) {
+        if (rootDir == null || !rootDir.exists() || !rootDir.isDirectory) {
+            return@synchronized StorageRootMigrationResult()
+        }
+        val fallbackCanonical = runCatching { fallbackBaseDir.canonicalPath }.getOrDefault(fallbackBaseDir.absolutePath)
+        val rootCanonical = runCatching { rootDir.canonicalPath }.getOrDefault(rootDir.absolutePath)
+        if (fallbackCanonical == rootCanonical) {
+            return@synchronized StorageRootMigrationResult()
+        }
+
+        var migratedCount = 0
+        var removedDuplicates = 0
+
+        fun moveFileIfAbsent(src: File, dst: File) {
+            if (!src.isFile || src.length() <= 0L) return
+            dst.parentFile?.mkdirs()
+            if (!dst.exists() || dst.length() == 0L) {
+                runCatching {
+                    src.copyTo(dst, overwrite = true)
+                    if (dst.isFile && dst.length() == src.length()) {
+                        if (src.delete()) {
+                            migratedCount++
+                        }
+                    }
+                }
+            } else {
+                if (runCatching { src.delete() }.getOrDefault(false)) {
+                    removedDuplicates++
+                }
+            }
+        }
+
+        fun moveDirRecursive(srcDir: File, dstDir: File) {
+            if (!srcDir.isDirectory) return
+            val srcCanonical = runCatching { srcDir.canonicalPath }.getOrDefault(srcDir.absolutePath)
+            val dstCanonical = runCatching { dstDir.canonicalPath }.getOrDefault(dstDir.absolutePath)
+            if (srcCanonical == dstCanonical) return
+
+            dstDir.mkdirs()
+            if (!dstDir.isDirectory) return
+
+            srcDir.listFiles()?.forEach { child ->
+                if (child.isDirectory) {
+                    moveDirRecursive(child, File(dstDir, child.name))
+                } else if (child.isFile) {
+                    moveFileIfAbsent(child, File(dstDir, child.name))
+                }
+            }
+
+            if (srcDir.list()?.isEmpty() == true) {
+                runCatching { srcDir.delete() }
+            }
+        }
+
+        fallbackToRootSubfolders.forEach { (fallbackName, rootSubfolderName) ->
+            val srcDir = File(fallbackBaseDir, fallbackName)
+            if (srcDir.isDirectory) {
+                moveDirRecursive(srcDir, File(rootDir, rootSubfolderName))
+            }
+        }
+
+        StorageRootMigrationResult(
+            migratedCount = migratedCount,
+            removedDuplicates = removedDuplicates
+        )
+    }
 }
+
 

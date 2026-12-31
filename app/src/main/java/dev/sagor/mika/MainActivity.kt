@@ -945,7 +945,14 @@ class MainActivity : ComponentActivity() {
             videoGranted = MediaScanner.hasVideoPermission(this)
         )
         if (dev.sagor.mika.util.AppStorageManager.hasAllFilesAccess()) {
-            dev.sagor.mika.util.AppStorageManager.ensureDefaultSubfolders()
+            val appCtx = applicationContext
+            lifecycleScope.launch(Dispatchers.IO) {
+                dev.sagor.mika.util.AppStorageManager.ensureDefaultSubfolders()
+                val migration = CacheStorage.migrateFallbackToAppRootIfGrantedSync(appCtx)
+                if (migration.migratedCount > 0 || migration.removedDuplicates > 0) {
+                    viewModel.refreshLocalBackups()
+                }
+            }
         }
         viewModel.videoPlaybackController.logAttachedSurfaceCount("onResume")
     }

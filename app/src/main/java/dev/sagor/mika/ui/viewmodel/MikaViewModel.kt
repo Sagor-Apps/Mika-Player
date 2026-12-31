@@ -1093,6 +1093,7 @@ class MikaViewModel(application: Application) : AndroidViewModel(application) {
             delay(50L)
             dev.sagor.mika.cache.CacheStorage.migrateLegacyInternalStorageIfNeeded(app)
             dev.sagor.mika.cache.CacheStorage.migrateLegacyInternalCachesIfNeeded(app)
+            runCatching { dev.sagor.mika.cache.CacheStorage.migrateFallbackToAppRootIfGranted(app) }
             runCatching { dev.sagor.mika.data.backup.BackupManager.ensureMikaStorageFolders(app) }
             PerTrackArtworkCache.ensureCacheVersionReady(app, app.database.mikaDao())
             dev.sagor.mika.cache.MikaPersistentCache.runStartupMaintenance(app)

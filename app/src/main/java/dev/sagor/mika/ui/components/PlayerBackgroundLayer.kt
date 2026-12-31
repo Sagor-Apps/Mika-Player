@@ -241,9 +241,14 @@ fun PlayerBackgroundLayer(
                         runCatching {
                             val parsed = Uri.parse(raw)
                             val path = parsed.path
-                            if (parsed.scheme == "file" && path != null && path.contains("/files/player_bg_custom_")) {
-                                val fileName = path.substringAfterLast('/')
-                                Uri.fromFile(java.io.File(dev.sagor.mika.cache.CacheStorage.backgroundsDir(context), fileName))
+                            if (parsed.scheme == "file" && path != null && path.contains("/player_bg_custom_")) {
+                                val existingFile = java.io.File(path)
+                                if (existingFile.isFile) {
+                                    parsed
+                                } else {
+                                    val fileName = path.substringAfterLast('/')
+                                    Uri.fromFile(java.io.File(dev.sagor.mika.cache.CacheStorage.backgroundsDir(context), fileName))
+                                }
                             } else {
                                 parsed
                             }

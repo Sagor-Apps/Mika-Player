@@ -46,9 +46,9 @@ fun AllFilesAccessRationaleDialog(
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
                     text = if (isRegrant) {
-                        "All Files Access appears to have been turned off. Re-enable it in system Settings so Mika Player can save files directly inside:"
+                        "All Files Access appears to have been turned off. Re-enable it in system Settings so backups, lyrics, backgrounds, and artworks stay visible and manageable directly in file managers at:"
                     } else {
-                        "To keep your backups, exports, artwork, lyrics, and backgrounds organized in a single folder at the root of storage, Mika Player needs All Files Access to create and manage:"
+                        "Granting All Files Access lets you view and manage your backups, lyrics, backgrounds, and artworks directly in file managers. Existing app-internal files will move automatically to:"
                     },
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant

@@ -6,8 +6,10 @@ import androidx.lifecycle.viewModelScope
 import dev.sagor.mika.MikaApplication
 import dev.sagor.mika.model.RadioSearchMode
 import dev.sagor.mika.model.RadioStation
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -92,10 +94,15 @@ class RadioViewModel(application: Application) : AndroidViewModel(application) {
     private val _unavailableFavoriteIds = MutableStateFlow<Set<String>>(emptySet())
     val unavailableFavoriteIds: StateFlow<Set<String>> = _unavailableFavoriteIds.asStateFlow()
 
+    private val _resolvingStationUuid = MutableStateFlow<String?>(null)
+    val resolvingStationUuid: StateFlow<String?> = _resolvingStationUuid.asStateFlow()
+
     private val browseCache = mutableMapOf<String, List<RadioStation>>()
     private var browseJob: Job? = null
     private var searchJob: Job? = null
     private var favoriteCheckJob: Job? = null
+    private var radioPlayJob: Job? = null
+    private var radioPlayToken: Long = 0L
     private var lastFavoriteCheckMs: Long = 0L
 
     init {
@@ -270,7 +277,34 @@ class RadioViewModel(application: Application) : AndroidViewModel(application) {
         return listOf(".pls", ".asx", ".wax", ".wpl", ".ram", ".m3u", ".mpd").any { pathOnly.endsWith(it) }
     }
 
+    private fun cancelPendingRadioPlay() {
+        radioPlayToken++
+        radioPlayJob?.cancel()
+        radioPlayJob = null
+        _resolvingStationUuid.value = null
+    }
+
+    private fun dispatchPlayStation(station: RadioStation, contextList: List<RadioStation>) {
+        val cleanStationUuid = station.stationUuid.trim()
+        val cleanStreamUrl = station.streamUrl.trim()
+        val normalizedStation = station.copy(stationUuid = cleanStationUuid, streamUrl = cleanStreamUrl)
+        val normalizedList = contextList.map {
+            it.copy(stationUuid = it.stationUuid.trim(), streamUrl = it.streamUrl.trim())
+        }
+        val sourceList = if (normalizedList.any { it.stationUuid == cleanStationUuid && it.streamUrl == cleanStreamUrl }) {
+            normalizedList
+        } else {
+            listOf(normalizedStation) + normalizedList.filterNot { it.stationUuid == cleanStationUuid }
+        }
+        val queue = sourceList.map { it.toLiveSong() }
+        val target = queue.firstOrNull {
+            it.radioStationUuid == cleanStationUuid && it.contentUri == cleanStreamUrl
+        } ?: normalizedStation.toLiveSong()
+        app.playbackController.playSong(target, queue)
+    }
+
     fun playStation(station: RadioStation, contextList: List<RadioStation>, refreshIfStale: Boolean = true) {
+        cancelPendingRadioPlay()
         _playbackError.value = null
         _unavailableErrorStation.value = null
         app.playbackController.clearLiveStreamError()
@@ -288,41 +322,42 @@ class RadioViewModel(application: Application) : AndroidViewModel(application) {
             return
         }
         if (refreshIfStale && isDeadOrPlaylistUrl(cleanStreamUrl) && cleanStationUuid.isNotEmpty()) {
-            viewModelScope.launch {
-                val refreshed = radioRepository.refreshFavoriteByUuid(cleanStationUuid).getOrNull()
-                if (refreshed != null && !isDeadOrPlaylistUrl(refreshed.streamUrl)) {
-                    val updatedList = contextList.map {
-                        if (it.stationUuid.trim() == cleanStationUuid) refreshed else it
+            val requestToken = ++radioPlayToken
+            _resolvingStationUuid.value = cleanStationUuid
+            radioPlayJob = viewModelScope.launch {
+                try {
+                    val refreshed = radioRepository.refreshFavoriteByUuid(cleanStationUuid).getOrNull()
+                    ensureActive()
+                    if (requestToken != radioPlayToken) return@launch
+                    if (refreshed != null && !isDeadOrPlaylistUrl(refreshed.streamUrl)) {
+                        val updatedList = contextList.map {
+                            if (it.stationUuid.trim() == cleanStationUuid) refreshed else it
+                        }
+                        dispatchPlayStation(refreshed, updatedList)
+                    } else {
+                        _unavailableFavoriteIds.value = _unavailableFavoriteIds.value + cleanStationUuid
+                        _unavailableErrorStation.value = station.takeIf { cleanStationUuid in favoriteIds.value }
+                        _playbackError.value = "This station is no longer available"
                     }
-                    playStation(refreshed, updatedList, refreshIfStale = false)
-                } else {
-                    _unavailableFavoriteIds.value = _unavailableFavoriteIds.value + cleanStationUuid
-                    _unavailableErrorStation.value = station.takeIf { cleanStationUuid in favoriteIds.value }
-                    _playbackError.value = "This station is no longer available"
+                } catch (e: CancellationException) {
+                    throw e
+                } finally {
+                    if (requestToken == radioPlayToken) {
+                        _resolvingStationUuid.value = null
+                        radioPlayJob = null
+                    }
                 }
             }
             return
         }
-        val normalizedStation = station.copy(stationUuid = cleanStationUuid, streamUrl = cleanStreamUrl)
-        val normalizedList = contextList.map {
-            it.copy(stationUuid = it.stationUuid.trim(), streamUrl = it.streamUrl.trim())
-        }
-        val sourceList = if (normalizedList.any { it.stationUuid == cleanStationUuid && it.streamUrl == cleanStreamUrl }) {
-            normalizedList
-        } else {
-            listOf(normalizedStation) + normalizedList.filterNot { it.stationUuid == cleanStationUuid }
-        }
-        val queue = sourceList.map { it.toLiveSong() }
-        val target = queue.firstOrNull {
-            it.radioStationUuid == cleanStationUuid && it.contentUri == cleanStreamUrl
-        } ?: normalizedStation.toLiveSong()
-        app.playbackController.playSong(target, queue)
+        dispatchPlayStation(station, contextList)
     }
 
     /**
      * Plays a favorite station by first calling Radio-Browser's click/resolve endpoint
      * (`GET {host}/json/url/{stationuuid}`) to get the freshest stream URL and register the play.
      * Falls back to the stored URL only if the resolve call itself fails due to network/API errors.
+     * Cancels any previously in-flight radio play/resolve job so only the latest tap can play.
      */
     fun refreshAndPlayFavorite(station: RadioStation) {
         val cleanUuid = station.stationUuid.trim()
@@ -334,52 +369,70 @@ class RadioViewModel(application: Application) : AndroidViewModel(application) {
             cleanUuid.isNotEmpty() &&
             current.radioStationUuid.trim() == cleanUuid
         if (isSameStation) {
+            cancelPendingRadioPlay()
             app.playbackController.togglePlayPause()
             return
         }
         if (cleanUuid.isEmpty()) {
-            playStation(station, favorites.value, refreshIfStale = false)
+            cancelPendingRadioPlay()
+            dispatchPlayStation(station, favorites.value)
             return
         }
-        viewModelScope.launch {
-            _playbackError.value = null
-            _unavailableErrorStation.value = null
-            app.playbackController.clearLiveStreamError()
+        cancelPendingRadioPlay()
+        val requestToken = ++radioPlayToken
+        _resolvingStationUuid.value = cleanUuid
+        _playbackError.value = null
+        _unavailableErrorStation.value = null
+        app.playbackController.clearLiveStreamError()
 
-            val resolveResult = radioRepository.resolveFavoriteStreamUrl(cleanUuid)
-            if (resolveResult.isSuccess) {
-                val resolvedUrl = resolveResult.getOrNull()?.trim().orEmpty()
-                if (resolvedUrl.isNotEmpty() && !isDeadOrPlaylistUrl(resolvedUrl)) {
-                    _unavailableFavoriteIds.value = _unavailableFavoriteIds.value - cleanUuid
-                    val updatedStation = station.copy(stationUuid = cleanUuid, streamUrl = resolvedUrl)
-                    val updatedList = favorites.value.map {
-                        if (it.stationUuid.trim() == cleanUuid) updatedStation else it
+        radioPlayJob = viewModelScope.launch {
+            try {
+                val resolveResult = radioRepository.resolveFavoriteStreamUrl(cleanUuid)
+                ensureActive()
+                if (requestToken != radioPlayToken) return@launch
+                if (resolveResult.isSuccess) {
+                    val resolvedUrl = resolveResult.getOrNull()?.trim().orEmpty()
+                    if (resolvedUrl.isNotEmpty() && !isDeadOrPlaylistUrl(resolvedUrl)) {
+                        _unavailableFavoriteIds.value = _unavailableFavoriteIds.value - cleanUuid
+                        val updatedStation = station.copy(stationUuid = cleanUuid, streamUrl = resolvedUrl)
+                        val updatedList = favorites.value.map {
+                            if (it.stationUuid.trim() == cleanUuid) updatedStation else it
+                        }
+                        dispatchPlayStation(updatedStation, updatedList)
+                        return@launch
                     }
-                    playStation(updatedStation, updatedList, refreshIfStale = false)
-                    return@launch
-                }
-                // Server explicitly returned empty/not-ok: double-check via refreshFavoriteByUuid
-                val refreshedRes = radioRepository.refreshFavoriteByUuid(cleanUuid)
-                val refreshed = refreshedRes.getOrNull()
-                if (refreshed != null && !isDeadOrPlaylistUrl(refreshed.streamUrl)) {
-                    _unavailableFavoriteIds.value = _unavailableFavoriteIds.value - cleanUuid
-                    val updatedList = favorites.value.map {
-                        if (it.stationUuid.trim() == cleanUuid) refreshed else it
+                    // Server explicitly returned empty/not-ok: double-check via refreshFavoriteByUuid
+                    val refreshedRes = radioRepository.refreshFavoriteByUuid(cleanUuid)
+                    ensureActive()
+                    if (requestToken != radioPlayToken) return@launch
+                    val refreshed = refreshedRes.getOrNull()
+                    if (refreshed != null && !isDeadOrPlaylistUrl(refreshed.streamUrl)) {
+                        _unavailableFavoriteIds.value = _unavailableFavoriteIds.value - cleanUuid
+                        val updatedList = favorites.value.map {
+                            if (it.stationUuid.trim() == cleanUuid) refreshed else it
+                        }
+                        dispatchPlayStation(refreshed, updatedList)
+                    } else {
+                        _unavailableFavoriteIds.value = _unavailableFavoriteIds.value + cleanUuid
+                        _unavailableErrorStation.value = station
+                        _playbackError.value = "This station is no longer available"
                     }
-                    playStation(refreshed, updatedList, refreshIfStale = false)
                 } else {
-                    _unavailableFavoriteIds.value = _unavailableFavoriteIds.value + cleanUuid
-                    _unavailableErrorStation.value = station
-                    _playbackError.value = "This station is no longer available"
+                    // Network/API failure: fall back to stored URL if valid
+                    if (!isDeadOrPlaylistUrl(station.streamUrl)) {
+                        dispatchPlayStation(station, favorites.value)
+                    } else {
+                        _unavailableFavoriteIds.value = _unavailableFavoriteIds.value + cleanUuid
+                        _unavailableErrorStation.value = station
+                        _playbackError.value = "This station is no longer available"
+                    }
                 }
-            } else {
-                // Network/API failure: fall back to stored URL if valid
-                if (!isDeadOrPlaylistUrl(station.streamUrl)) {
-                    playStation(station, favorites.value, refreshIfStale = false)
-                } else {
-                    _unavailableFavoriteIds.value = _unavailableFavoriteIds.value + cleanUuid
-                    _unavailableErrorStation.value = station
-                    _playbackError.value = "This station is no longer available"
+            } catch (e: CancellationException) {
+                throw e
+            } finally {
+                if (requestToken == radioPlayToken) {
+                    _resolvingStationUuid.value = null
+                    radioPlayJob = null
                 }
             }
         }

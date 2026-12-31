@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -35,6 +36,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -49,6 +51,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import android.app.Activity
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import dev.sagor.mika.data.backup.LocalBackupFileInfo
 import dev.sagor.mika.model.AppSettings
 import dev.sagor.mika.model.LibraryStats
@@ -239,10 +244,21 @@ fun BackupScreen(
                         }
 
                         val backupContext = LocalContext.current
+                        val lifecycleOwner = LocalLifecycleOwner.current
+                        var hasAllFilesAccess by remember { mutableStateOf(AppStorageManager.hasAllFilesAccess()) }
                         var showStoragePrompt by remember { mutableStateOf(false) }
+                        DisposableEffect(lifecycleOwner) {
+                            val observer = LifecycleEventObserver { _, event ->
+                                if (event == Lifecycle.Event.ON_RESUME) {
+                                    hasAllFilesAccess = AppStorageManager.hasAllFilesAccess()
+                                }
+                            }
+                            lifecycleOwner.lifecycle.addObserver(observer)
+                            onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+                        }
                         if (showStoragePrompt) {
                             AllFilesAccessRationaleDialog(
-                                isRegrant = true,
+                                isRegrant = false,
                                 secondaryActionLabel = "Save Inside App",
                                 onSecondaryAction = {
                                     showStoragePrompt = false
@@ -265,8 +281,58 @@ fun BackupScreen(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .padding(horizontal = 18.dp, vertical = 10.dp)
+                                .testTag("backup_storage_access_row"),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Icon(
+                                imageVector = MikaIcons.Folder,
+                                contentDescription = null,
+                                tint = if (hasAllFilesAccess) accent else MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(19.dp)
+                            )
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = if (hasAllFilesAccess) {
+                                        "Using Mika Player folder"
+                                    } else {
+                                        "Using app-internal storage"
+                                    },
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Text(
+                                    text = if (hasAllFilesAccess) {
+                                        AppStorageManager.APP_ROOT_DISPLAY_PATH
+                                    } else {
+                                        "Grant access to manage files directly"
+                                    },
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            if (!hasAllFilesAccess) {
+                                TextButton(
+                                    onClick = { showStoragePrompt = true },
+                                    modifier = Modifier
+                                        .heightIn(min = 48.dp)
+                                        .testTag("backup_grant_storage_access_button")
+                                ) {
+                                    Text("Grant", fontWeight = FontWeight.Bold)
+                                }
+                            }
+                        }
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
                                 .clickable(enabled = !isBusy) {
                                     if (AppStorageManager.hasAllFilesAccess()) {
+                                        hasAllFilesAccess = true
                                         AppStorageManager.ensureDefaultSubfolders()
                                         onCreateLocalBackup()
                                     } else {

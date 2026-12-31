@@ -2549,7 +2549,6 @@ object VideoScanner {
                     candidateRoots.add(volRoot)
                 }
             }
-            context.getExternalFilesDir(Environment.DIRECTORY_MOVIES)?.let { candidateRoots.add(it) }
             @Suppress("DEPRECATION")
             context.externalMediaDirs.filterNotNull().forEach { candidateRoots.add(it) }
         }

@@ -90,6 +90,7 @@ fun RadioScreen(
     val playbackError by viewModel.playbackError.collectAsStateWithLifecycle()
     val unavailableErrorStation by viewModel.unavailableErrorStation.collectAsStateWithLifecycle()
     val unavailableFavoriteIds by viewModel.unavailableFavoriteIds.collectAsStateWithLifecycle()
+    val resolvingStationUuid by viewModel.resolvingStationUuid.collectAsStateWithLifecycle()
     val orderedFavorites = remember(favorites, unavailableFavoriteIds) {
         favorites.sortedBy { if (it.stationUuid.trim() in unavailableFavoriteIds) 1 else 0 }
     }
@@ -231,6 +232,7 @@ fun RadioScreen(
                     currentStreamUrl = currentStreamUrl,
                     isPlaying = isPlaying,
                     isBuffering = isBuffering,
+                    resolvingStationUuid = resolvingStationUuid,
                     liveStreamMetadata = liveStreamMetadata,
                     bottomClearanceDp = bottomClearanceDp,
                     onRetry = { viewModel.refreshBrowse() },
@@ -313,6 +315,7 @@ fun RadioScreen(
                     currentStreamUrl = currentStreamUrl,
                     isPlaying = isPlaying,
                     isBuffering = isBuffering,
+                    resolvingStationUuid = resolvingStationUuid,
                     liveStreamMetadata = liveStreamMetadata,
                     bottomClearanceDp = bottomClearanceDp,
                     onRetry = { viewModel.executeSearchNow() },
@@ -334,6 +337,7 @@ fun RadioScreen(
                     currentStreamUrl = currentStreamUrl,
                     isPlaying = isPlaying,
                     isBuffering = isBuffering,
+                    resolvingStationUuid = resolvingStationUuid,
                     liveStreamMetadata = liveStreamMetadata,
                     bottomClearanceDp = bottomClearanceDp,
                     onRetry = {
@@ -360,6 +364,7 @@ private fun RadioStationListContent(
     currentStreamUrl: String? = null,
     isPlaying: Boolean,
     isBuffering: Boolean = false,
+    resolvingStationUuid: String? = null,
     liveStreamMetadata: String?,
     bottomClearanceDp: Int,
     onRetry: () -> Unit,
@@ -470,6 +475,9 @@ private fun RadioStationListContent(
                     val isCurrent = !cleanCurrentUuid.isNullOrBlank() &&
                         station.stationUuid.trim() == cleanCurrentUuid &&
                         (cleanCurrentUrl.isNullOrBlank() || station.streamUrl.trim() == cleanCurrentUrl)
+                    val cleanResolvingUuid = resolvingStationUuid?.trim()
+                    val isResolving = !cleanResolvingUuid.isNullOrBlank() &&
+                        station.stationUuid.trim() == cleanResolvingUuid
                     val isUnavailable = station.stationUuid.trim() in unavailableIds
                     RadioStationRow(
                         station = station,
@@ -478,6 +486,7 @@ private fun RadioStationListContent(
                         isCurrent = isCurrent,
                         isPlaying = isCurrent && isPlaying,
                         isBuffering = isCurrent && isBuffering,
+                        isResolving = isResolving,
                         nowPlayingHint = if (isCurrent) liveStreamMetadata else null,
                         onClick = { onStationClick(station) },
                         onToggleFavorite = { onToggleFavorite(station) }
@@ -496,6 +505,7 @@ private fun RadioStationRow(
     isCurrent: Boolean,
     isPlaying: Boolean,
     isBuffering: Boolean = false,
+    isResolving: Boolean = false,
     nowPlayingHint: String?,
     onClick: () -> Unit,
     onToggleFavorite: () -> Unit
@@ -504,17 +514,18 @@ private fun RadioStationRow(
     val accent = MaterialTheme.colorScheme.primary
     val context = LocalContext.current
     var logoLoaded by remember(station.faviconUrl) { mutableStateOf(false) }
+    val showHighlighted = isCurrent || isResolving
 
     Surface(
         shape = RoundedCornerShape(16.dp),
-        color = if (isCurrent) {
+        color = if (showHighlighted) {
             MaterialTheme.colorScheme.primaryContainer.copy(alpha = if (mikaColors.isDark) 0.42f else 0.65f)
         } else {
             MaterialTheme.colorScheme.surfaceContainerLow
         },
         border = BorderStroke(
-            width = if (isCurrent) 1.dp else 0.7.dp,
-            color = if (isCurrent) accent.copy(alpha = 0.5f) else mikaColors.glassBorder.copy(alpha = 0.4f)
+            width = if (showHighlighted) 1.dp else 0.7.dp,
+            color = if (showHighlighted) accent.copy(alpha = 0.5f) else mikaColors.glassBorder.copy(alpha = 0.4f)
         ),
         modifier = Modifier
             .fillMaxWidth()
@@ -557,7 +568,7 @@ private fun RadioStationRow(
                         modifier = Modifier.fillMaxSize()
                     )
                 }
-                if (isCurrent && isBuffering) {
+                if (isResolving || (isCurrent && isBuffering)) {
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
@@ -570,7 +581,13 @@ private fun RadioStationRow(
                             strokeWidth = 2.6.dp,
                             modifier = Modifier
                                 .size(30.dp)
-                                .testTag("radio_station_buffering_${station.stationUuid}")
+                                .testTag(
+                                    if (isResolving) {
+                                        "radio_station_resolving_${station.stationUuid}"
+                                    } else {
+                                        "radio_station_buffering_${station.stationUuid}"
+                                    }
+                                )
                         )
                     }
                 }
@@ -590,7 +607,7 @@ private fun RadioStationRow(
                         text = station.name,
                         style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
                         color = when {
-                            isCurrent -> accent
+                            showHighlighted -> accent
                             isUnavailable -> MaterialTheme.colorScheme.onSurfaceVariant
                             else -> MaterialTheme.colorScheme.onSurface
                         },
@@ -598,7 +615,19 @@ private fun RadioStationRow(
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f, fill = false)
                     )
-                    if (isUnavailable && !isCurrent) {
+                    if (isResolving) {
+                        Surface(
+                            shape = CircleShape,
+                            color = accent.copy(alpha = 0.9f)
+                        ) {
+                            Text(
+                                text = "LOADING",
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                color = MaterialTheme.colorScheme.onPrimary,
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp)
+                            )
+                        }
+                    } else if (isUnavailable && !isCurrent) {
                         Surface(
                             shape = CircleShape,
                             color = MaterialTheme.colorScheme.errorContainer
@@ -638,13 +667,14 @@ private fun RadioStationRow(
                 }
                 Text(
                     text = when {
+                        isResolving -> "Connecting…"
                         !nowPlayingHint.isNullOrBlank() -> nowPlayingHint
                         isUnavailable -> "Station unavailable · Tap heart to remove"
                         else -> station.formattedSubtitle
                     },
                     style = MaterialTheme.typography.bodySmall,
                     color = when {
-                        !nowPlayingHint.isNullOrBlank() -> accent
+                        isResolving || !nowPlayingHint.isNullOrBlank() -> accent
                         isUnavailable -> MaterialTheme.colorScheme.error
                         else -> MaterialTheme.colorScheme.onSurfaceVariant
                     },

@@ -2,9 +2,11 @@ package dev.sagor.mika.data.radio
 
 import dev.sagor.mika.model.RadioSearchMode
 import dev.sagor.mika.model.RadioStation
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
@@ -318,6 +320,7 @@ class RadioBrowserApi(
         val path = "/json/url/${encodeSegment(clean)}"
         var lastError: Throwable? = null
         for (hostIdx in orderedHostIndices()) {
+            ensureActive()
             val host = hosts[hostIdx]
             val result = runCatching {
                 val url = URL("$host$path")
@@ -346,7 +349,9 @@ class RadioBrowserApi(
                 preferredHostIndex = hostIdx
                 return@withContext result
             }
-            lastError = result.exceptionOrNull()
+            val err = result.exceptionOrNull()
+            if (err is CancellationException) throw err
+            lastError = err
         }
         Result.failure(lastError ?: IllegalStateException("Unable to reach Radio Browser API"))
     }
@@ -460,6 +465,7 @@ class RadioBrowserApi(
         }
         var lastError: Throwable? = null
         for (hostIdx in orderedHostIndices()) {
+            ensureActive()
             val host = hosts[hostIdx]
             val result = runCatching {
                 val url = URL("$host$path")
@@ -489,7 +495,9 @@ class RadioBrowserApi(
                 result.getOrNull()?.let { putCachedStations(cacheKey, it) }
                 return@withContext result
             }
-            lastError = result.exceptionOrNull()
+            val err = result.exceptionOrNull()
+            if (err is CancellationException) throw err
+            lastError = err
         }
         Result.failure(lastError ?: IllegalStateException("Unable to reach Radio Browser API"))
     }
