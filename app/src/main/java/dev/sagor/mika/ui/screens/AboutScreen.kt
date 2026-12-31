@@ -82,13 +82,13 @@ import dev.sagor.mika.ui.theme.LocalMikaColors
 import dev.sagor.mika.ui.theme.mikaScaledIcon
 import dev.sagor.mika.util.MikaLogManager
 
-private const val MIKA_TELEGRAM_URL = "https://t.me/sagorxzx"
+private const val MIKA_TELEGRAM_URL = "https://t.me"
 private const val MIKA_DISCORD_URL = "https://discord.gg"
 private const val MIKA_FACEBOOK_URL = "https://www.facebook.com"
 private const val MIKA_BUY_ME_A_COFFEE_URL = "https://www.buymeacoffee.com"
-private const val MIKA_GITHUB_URL = "https://github.com/sagorxzx/Mika-"
+private const val MIKA_GITHUB_URL = "https://github.com/Sagor-Apps/Mika-Player"
 private const val MIKA_DEVELOPER_GITHUB_URL = "https://github.com/sagorxzx"
-private const val MIKA_SUPPORT_EMAIL = "s1.sagor.main@gmail.com"
+private const val MIKA_SUPPORT_EMAIL = "mikamusicplayer@gmail.com"
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -232,8 +232,7 @@ fun AboutScreen(
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    GuideBullet("Telegram Community", "Message @sagorxzx for direct support or sponsorship options.")
-                    GuideBullet("Spread the Word", "Share playlists, rate tracks, and invite friends to our community.")
+                    
                 }
             },
             confirmButton = {
@@ -403,7 +402,7 @@ fun AboutScreen(
                                 "Min API 24 · Target API 36 · Device Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})"
                             )
                             AppInfoRow("CPU ABIs", deviceAbis)
-                            AppInfoRow("Privacy & Storage", "100% Offline · Zero internet permission")
+                            AppInfoRow("Privacy & Storage", "Ad-free, pure offline playback.")
                         }
                     }
 
@@ -487,7 +486,7 @@ fun AboutScreen(
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         Text(
-                            text = "@sagorxzx · Android Developer",
+                            text = "Android Developer",
                             style = MaterialTheme.typography.labelLarge,
                             color = accent,
                             fontWeight = FontWeight.SemiBold
@@ -655,7 +654,7 @@ fun AboutScreen(
                                             overflow = TextOverflow.Ellipsis
                                         )
                                         Text(
-                                            text = "Developer · Tap to view profile",
+                                            text = "Developer",
                                             style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                             maxLines = 1,
@@ -718,7 +717,7 @@ fun AboutScreen(
                                             overflow = TextOverflow.Ellipsis
                                         )
                                         Text(
-                                            text = "Profile & Dashboard · Tap to open",
+                                            text = "User",
                                             style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                             maxLines = 1,
@@ -977,7 +976,7 @@ fun AboutScreen(
                                     style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold)
                                 )
                                 Text(
-                                    text = "No internet required · Every information is on your device",
+                                    text = "Ad-free, pure offline playback · Every information is on your device",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -987,7 +986,7 @@ fun AboutScreen(
                         AboutActionRow(
                             icon = MikaIcons.DocumentText,
                             title = "Share App Logs",
-                            subtitle = "Export diagnostic info & playback state for troubleshooting",
+                            subtitle = "Export diagnostic info",
                             modifier = Modifier.testTag("about_share_logs"),
                             trailing = {
                                 Icon(
@@ -1009,7 +1008,7 @@ fun AboutScreen(
                         AboutActionRow(
                             icon = MikaIcons.BackupUpload,
                             title = "Backup & Restore",
-                            subtitle = "Export or restore playlists, favorites & preferences",
+                            subtitle = "Export or restore your data & preferences",
                             trailing = {
                                 Icon(
                                     imageVector = MikaIcons.ArrowRight,

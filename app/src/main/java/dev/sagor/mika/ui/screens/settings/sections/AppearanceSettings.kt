@@ -155,11 +155,7 @@ internal fun LazyListScope.settingsAppearanceCategoryItems(
             title = "Launcher App Icon",
             highlighted = activeHighlightKey == "launcher_icon"
         ) {
-            Text(
-                text = "Choose a built-in app icon preset for your home screen.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            
             LazyRow(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 modifier = Modifier.fillMaxWidth()

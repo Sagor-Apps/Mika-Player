@@ -40,11 +40,7 @@ internal fun LazyListScope.appearanceStyleCardItems(
             title = "Now Playing Highlight Style",
             highlighted = activeHighlightKey == "playing_highlight_style"
         ) {
-            Text(
-                text = "Customize how the active song stands out in song lists and queue.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 PlayingTrackHighlightStyle.entries.forEach { style ->
                     val selected = settings.playingTrackHighlightStyle == style
@@ -94,11 +90,7 @@ internal fun LazyListScope.appearanceStyleCardItems(
             title = "Song Tile Style",
             highlighted = activeHighlightKey == "song_tile_style"
         ) {
-            Text(
-                text = "Choose how track tiles look across Library, Albums, Artists, Playlists & Folders.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 SongTileStyle.entries.forEach { style ->
                     val selected = settings.songTileStyle == style
@@ -148,11 +140,7 @@ internal fun LazyListScope.appearanceStyleCardItems(
             title = "Playback Control Icons",
             highlighted = activeHighlightKey == "playback_icons"
         ) {
-            Text(
-                text = "Pick the previous, play & next button icon style used across the player.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 PlaybackIconStyle.entries.forEach { style ->
                     val selected = settings.playbackIconStyle == style

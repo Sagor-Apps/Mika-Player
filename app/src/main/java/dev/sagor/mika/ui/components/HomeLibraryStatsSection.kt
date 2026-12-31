@@ -249,7 +249,7 @@ fun HomeLibraryStatsSection(
                                 modifier = Modifier.size(18.dp)
                             )
                             Text(
-                                text = "Shuffle all",
+                                text = "Shuffle All",
                                 style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                                 color = primary,
                                 maxLines = 1

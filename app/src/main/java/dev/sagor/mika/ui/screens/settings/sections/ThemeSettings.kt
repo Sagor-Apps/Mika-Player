@@ -533,11 +533,7 @@ internal fun LazyListScope.settingsThemeCategoryItems(
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.Bold
                             )
-                            Text(
-                                text = "Fine-tune separate Light & Dark colors",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                            
                         }
                         Surface(
                             onClick = onToggleCustomColorPicker,
@@ -702,15 +698,7 @@ internal fun LazyListScope.settingsThemeCategoryItems(
                         rowTestTag = "gradient_style_dropdown",
                         popupTestTag = "gradient_style_popup"
                     )
-                    Text(
-                        text = when (settings.gradientStyle) {
-                            GradientStyle.NONE -> "Flat crisp M3 surfaces without gradient overlays."
-                            GradientStyle.SUBTLE_LINEAR -> "Smooth diagonal sheen tuned from your accent hue."
-                            GradientStyle.AURORA_DUAL -> "Rich multi-point ambient blend reacting to artwork & theme."
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+
                 }
             }
 
@@ -778,11 +766,7 @@ internal fun LazyListScope.settingsThemeCategoryItems(
             title = "App Background & Wallpaper",
             highlighted = activeHighlightKey == "app_wallpaper"
         ) {
-            Text(
-                text = "One shared code-drawn background in your theme colors — apply it to the app, full player, or both.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            
             Surface(
                 onClick = onOpenBackgrounds,
                 shape = RoundedCornerShape(12.dp),
