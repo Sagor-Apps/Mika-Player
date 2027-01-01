@@ -99,6 +99,15 @@ android {
   }
   testOptions {
     unitTests.isIncludeAndroidResources = true
+    unitTests.all {
+      it.maxHeapSize = "1536m"
+      it.maxParallelForks = 1
+      it.forkEvery = 8
+      it.testLogging {
+        events("started", "passed", "failed", "skipped")
+        exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.SHORT
+      }
+    }
   }
 }
 

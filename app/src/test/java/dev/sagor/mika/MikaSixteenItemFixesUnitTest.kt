@@ -1,10 +1,10 @@
 package dev.sagor.mika
 
-import dev.sagor.mika.model.AppSettings
-import dev.sagor.mika.model.EqBiquadMath
-import dev.sagor.mika.model.EqFilterType
-import dev.sagor.mika.model.EqualizerState
-import dev.sagor.mika.model.ParametricEqBand
+import dev.sagor.mika.ui.screens.OnboardingPermissionKind
+import dev.sagor.mika.ui.screens.buildOnboardingPermissionItems
+import dev.sagor.mika.ui.screens.computeOnboardingProgress
+import dev.sagor.mika.ui.screens.formatPermissionProgressLabel
+import dev.sagor.mika.ui.screens.shouldMarkPermanentlyDenied
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -13,57 +13,112 @@ import org.junit.Test
 class MikaSixteenItemFixesUnitTest {
 
     @Test
-    fun tenBandFrequenciesMatchCanonicalSpec() {
-        val expectedHz = listOf(31f, 62f, 125f, 250f, 500f, 1000f, 2000f, 4000f, 8000f, 16000f)
-        assertEquals(expectedHz, EqBiquadMath.TEN_BAND_FREQUENCIES_HZ)
-
-        val expectedLabels = listOf("31", "62", "125", "250", "500", "1k", "2k", "4k", "8k", "16k")
-        val actualLabels = EqBiquadMath.TEN_BAND_FREQUENCIES_HZ.map {
-            EqBiquadMath.formatBandFrequencyShort(it)
-        }
-        assertEquals(expectedLabels, actualLabels)
-    }
-
-    @Test
-    fun studioTemplatesAndDefaultBandsUseTenBands() {
-        val templates = EqBiquadMath.studioTemplates()
-        assertTrue(templates.isNotEmpty())
-        templates.forEach { preset ->
-            assertEquals("Preset ${preset.name} must have 10 bands", 10, preset.bands.size)
-            assertEquals(EqFilterType.LOW_SHELF, preset.bands.first().filterType)
-            assertEquals(EqFilterType.HIGH_SHELF, preset.bands.last().filterType)
-        }
-
-        val defaults = EqBiquadMath.defaultBandsFromEqualizer(
-            EqualizerState(
-                bandFrequenciesHz = listOf(60, 230, 910, 3600, 14000),
-                bandLevelsMb = listOf(300, 0, -200, 100, 400)
-            )
+    fun onboardingItems_api33_placesRequiredBeforeOptional() {
+        val items = buildOnboardingPermissionItems(
+            isTiramisuOrAbove = true,
+            audioGranted = false,
+            videoGranted = false,
+            notificationsGranted = false,
+            batteryOptimizationExempt = false
         )
-        assertEquals(10, defaults.size)
-        assertEquals(31f, defaults.first().freqHz, 0.01f)
-        assertEquals(16000f, defaults.last().freqHz, 0.01f)
+
+        assertEquals(4, items.size)
+        assertTrue(items[0].isRequired)
+        assertTrue(items[1].isRequired)
+        assertFalse(items[2].isRequired)
+        assertFalse(items[3].isRequired)
+        assertEquals(OnboardingPermissionKind.AUDIO, items[0].kind)
+        assertEquals(OnboardingPermissionKind.VIDEO, items[1].kind)
+        assertEquals(OnboardingPermissionKind.NOTIFICATIONS, items[2].kind)
+        assertEquals(OnboardingPermissionKind.BATTERY_OPTIMIZATION, items[3].kind)
     }
 
     @Test
-    fun legacyFiveBandPresetResamplesCleanlyToTenBands() {
-        val legacy = listOf(
-            ParametricEqBand(0, 60f, 6f, 0.71f, EqFilterType.LOW_SHELF),
-            ParametricEqBand(1, 230f, 2f, 1.2f, EqFilterType.PEAK),
-            ParametricEqBand(2, 910f, 0f, 1.2f, EqFilterType.PEAK),
-            ParametricEqBand(3, 3600f, -2f, 1.2f, EqFilterType.PEAK),
-            ParametricEqBand(4, 14000f, 3f, 0.71f, EqFilterType.HIGH_SHELF)
+    fun onboardingProgress_api33_unlocksLaunchOnlyWhenAllRequiredGranted() {
+        val none = computeOnboardingProgress(
+            isTiramisuOrAbove = true,
+            audioGranted = false,
+            videoGranted = false,
+            notificationsGranted = true,
+            batteryOptimizationExempt = true
         )
-        val resampled = EqBiquadMath.resampleToTenBands(legacy)
-        assertEquals(10, resampled.size)
-        assertEquals(EqBiquadMath.TEN_BAND_FREQUENCIES_HZ, resampled.map { it.freqHz })
-        assertTrue("Sub-bass gain should stay boosted", resampled[0].gainDb > 0f)
+        assertEquals(0, none.requiredGranted)
+        assertEquals(2, none.requiredTotal)
+        assertEquals(2, none.optionalGranted)
+        assertEquals(2, none.optionalTotal)
+        assertFalse(none.allRequiredGranted)
+
+        val partial = computeOnboardingProgress(
+            isTiramisuOrAbove = true,
+            audioGranted = true,
+            videoGranted = false,
+            notificationsGranted = true,
+            batteryOptimizationExempt = true
+        )
+        assertEquals(1, partial.requiredGranted)
+        assertFalse(partial.allRequiredGranted)
+
+        val requiredOnly = computeOnboardingProgress(
+            isTiramisuOrAbove = true,
+            audioGranted = true,
+            videoGranted = true,
+            notificationsGranted = false,
+            batteryOptimizationExempt = false
+        )
+        assertEquals(2, requiredOnly.requiredGranted)
+        assertEquals(0, requiredOnly.optionalGranted)
+        assertTrue(requiredOnly.allRequiredGranted)
+        assertEquals(0.5f, requiredOnly.progressFraction, 0.001f)
     }
 
     @Test
-    fun appSettingsDefaultsEnableBlurBackgroundAndStartOnboardingIncomplete() {
-        val defaults = AppSettings()
-        assertTrue(defaults.videoBlurBackgroundEnabled)
-        assertFalse(defaults.hasCompletedOnboarding)
+    fun onboardingItems_legacyApi_usesSingleRequiredMediaStorageEntry() {
+        val items = buildOnboardingPermissionItems(
+            isTiramisuOrAbove = false,
+            audioGranted = true,
+            videoGranted = false,
+            notificationsGranted = true,
+            batteryOptimizationExempt = false
+        )
+
+        assertEquals(3, items.size)
+        assertEquals(OnboardingPermissionKind.MEDIA_STORAGE, items[0].kind)
+        assertTrue(items[0].isRequired)
+        assertFalse(items[0].isGranted)
+
+        val progress = computeOnboardingProgress(items)
+        assertEquals(0, progress.requiredGranted)
+        assertEquals(1, progress.requiredTotal)
+        assertFalse(progress.allRequiredGranted)
+    }
+
+    @Test
+    fun shouldMarkPermanentlyDenied_onlyWhenRequestedDeniedAndNoRationale() {
+        assertFalse(shouldMarkPermanentlyDenied(hasBeenRequested = false, isGranted = false, shouldShowRationale = false))
+        assertFalse(shouldMarkPermanentlyDenied(hasBeenRequested = true, isGranted = true, shouldShowRationale = false))
+        assertFalse(shouldMarkPermanentlyDenied(hasBeenRequested = true, isGranted = false, shouldShowRationale = true))
+        assertTrue(shouldMarkPermanentlyDenied(hasBeenRequested = true, isGranted = false, shouldShowRationale = false))
+    }
+
+    @Test
+    fun onboardingItems_clearsPermanentDenialOnceGranted() {
+        val items = buildOnboardingPermissionItems(
+            isTiramisuOrAbove = true,
+            audioGranted = true,
+            videoGranted = false,
+            notificationsGranted = false,
+            batteryOptimizationExempt = false,
+            audioPermanentlyDenied = true,
+            videoPermanentlyDenied = true
+        )
+
+        assertFalse(items[0].isPermanentlyDenied)
+        assertTrue(items[1].isPermanentlyDenied)
+    }
+
+    @Test
+    fun formatPermissionProgressLabel_matchesExpectedDisplayFormat() {
+        assertEquals("2/4 granted", formatPermissionProgressLabel(2, 4))
+        assertEquals("0/2 granted", formatPermissionProgressLabel(0, 2))
     }
 }

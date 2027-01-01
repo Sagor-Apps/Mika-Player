@@ -1,8 +1,11 @@
 package dev.sagor.mika.ui.screens
 
 import android.Manifest
+import android.app.Activity
 import android.content.Context
+import android.content.ContextWrapper
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.PowerManager
@@ -10,84 +13,217 @@ import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
+import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.app.ActivityCompat
+import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.example.R
 import dev.sagor.mika.media.MediaScanner
 import dev.sagor.mika.ui.icons.MikaIcons
 import dev.sagor.mika.ui.theme.LocalMikaColors
+import dev.sagor.mika.ui.theme.LocalMikaHeadingFontFamily
 
-private data class OnboardingPermissionItem(
-    val id: String,
+enum class OnboardingPermissionKind {
+    MEDIA_STORAGE,
+    AUDIO,
+    VIDEO,
+    NOTIFICATIONS,
+    BATTERY_OPTIMIZATION
+}
+
+@Immutable
+data class OnboardingPermissionItemState(
+    val kind: OnboardingPermissionKind,
     val title: String,
     val subtitle: String,
-    val icon: ImageVector,
-    val granted: Boolean,
-    val permanentlyDenied: Boolean,
-    val actionLabel: String,
-    val onRequest: () -> Unit
+    val isRequired: Boolean,
+    val isGranted: Boolean,
+    val isPermanentlyDenied: Boolean = false
 )
 
-/**
- * First-launch welcome & permission setup screen shown before any OS permission dialog.
- * Groups permissions into Required (core audio/video media access to start background scanning early)
- * and Optional (notifications & battery optimization exemption).
- */
+@Immutable
+data class OnboardingProgressSummary(
+    val requiredGranted: Int,
+    val requiredTotal: Int,
+    val optionalGranted: Int,
+    val optionalTotal: Int,
+    val allRequiredGranted: Boolean
+) {
+    val totalGranted: Int get() = requiredGranted + optionalGranted
+    val totalCount: Int get() = requiredTotal + optionalTotal
+    val progressFraction: Float
+        get() = if (totalCount == 0) 1f else totalGranted.toFloat() / totalCount.toFloat()
+}
+
+fun formatPermissionProgressLabel(granted: Int, total: Int): String = "$granted/$total granted"
+
+fun shouldMarkPermanentlyDenied(
+    hasBeenRequested: Boolean,
+    isGranted: Boolean,
+    shouldShowRationale: Boolean
+): Boolean = hasBeenRequested && !isGranted && !shouldShowRationale
+
+fun buildOnboardingPermissionItems(
+    isTiramisuOrAbove: Boolean,
+    audioGranted: Boolean,
+    videoGranted: Boolean,
+    notificationsGranted: Boolean,
+    batteryOptimizationExempt: Boolean,
+    audioPermanentlyDenied: Boolean = false,
+    videoPermanentlyDenied: Boolean = false,
+    notificationsPermanentlyDenied: Boolean = false
+): List<OnboardingPermissionItemState> = buildList {
+    if (isTiramisuOrAbove) {
+        add(
+            OnboardingPermissionItemState(
+                kind = OnboardingPermissionKind.AUDIO,
+                title = "Audio Library",
+                subtitle = "Scan and play local songs, albums, and playlists.",
+                isRequired = true,
+                isGranted = audioGranted,
+                isPermanentlyDenied = audioPermanentlyDenied && !audioGranted
+            )
+        )
+        add(
+            OnboardingPermissionItemState(
+                kind = OnboardingPermissionKind.VIDEO,
+                title = "Video Library",
+                subtitle = "Discover and play your local videos seamlessly.",
+                isRequired = true,
+                isGranted = videoGranted,
+                isPermanentlyDenied = videoPermanentlyDenied && !videoGranted
+            )
+        )
+    } else {
+        val storageGranted = audioGranted && videoGranted
+        add(
+            OnboardingPermissionItemState(
+                kind = OnboardingPermissionKind.MEDIA_STORAGE,
+                title = "Media Access",
+                subtitle = "Required to scan your local audio and video files.",
+                isRequired = true,
+                isGranted = storageGranted,
+                isPermanentlyDenied = (audioPermanentlyDenied || videoPermanentlyDenied) && !storageGranted
+            )
+        )
+    }
+
+    add(
+        OnboardingPermissionItemState(
+            kind = OnboardingPermissionKind.NOTIFICATIONS,
+            title = "Notifications",
+            subtitle = "Playback controls in the shade and lock screen.",
+            isRequired = false,
+            isGranted = notificationsGranted,
+            isPermanentlyDenied = notificationsPermanentlyDenied && !notificationsGranted
+        )
+    )
+    add(
+        OnboardingPermissionItemState(
+            kind = OnboardingPermissionKind.BATTERY_OPTIMIZATION,
+            title = "Background Playback",
+            subtitle = "Exempt from battery limits to avoid audio interruptions.",
+            isRequired = false,
+            isGranted = batteryOptimizationExempt,
+            isPermanentlyDenied = false
+        )
+    )
+}
+
+fun computeOnboardingProgress(items: List<OnboardingPermissionItemState>): OnboardingProgressSummary {
+    val required = items.filter { it.isRequired }
+    val optional = items.filterNot { it.isRequired }
+    val reqGranted = required.count { it.isGranted }
+    val optGranted = optional.count { it.isGranted }
+    return OnboardingProgressSummary(
+        requiredGranted = reqGranted,
+        requiredTotal = required.size,
+        optionalGranted = optGranted,
+        optionalTotal = optional.size,
+        allRequiredGranted = required.isEmpty() || reqGranted == required.size
+    )
+}
+
+fun computeOnboardingProgress(
+    isTiramisuOrAbove: Boolean,
+    audioGranted: Boolean,
+    videoGranted: Boolean,
+    notificationsGranted: Boolean,
+    batteryOptimizationExempt: Boolean
+): OnboardingProgressSummary = computeOnboardingProgress(
+    buildOnboardingPermissionItems(
+        isTiramisuOrAbove = isTiramisuOrAbove,
+        audioGranted = audioGranted,
+        videoGranted = videoGranted,
+        notificationsGranted = notificationsGranted,
+        batteryOptimizationExempt = batteryOptimizationExempt
+    )
+)
+
 @Composable
 fun OnboardingScreen(
     onAudioPermissionChanged: (Boolean) -> Unit,
@@ -96,416 +232,409 @@ fun OnboardingScreen(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val activity = remember(context) { context.findActivity() }
     val lifecycleOwner = LocalLifecycleOwner.current
-    val accent = MaterialTheme.colorScheme.primary
-    val secondary = LocalMikaColors.current.accentSecondary
+    val mikaColors = LocalMikaColors.current
+    val headingFont = LocalMikaHeadingFontFamily.current
+    val isTiramisuOrAbove = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
 
     var audioGranted by remember { mutableStateOf(MediaScanner.hasAudioPermission(context)) }
     var videoGranted by remember { mutableStateOf(MediaScanner.hasVideoPermission(context)) }
-    var notificationsGranted by remember {
-        mutableStateOf(isNotificationsGranted(context))
-    }
-    var batteryOptIgnored by remember {
-        mutableStateOf(isIgnoringBatteryOptimizations(context))
+    var notificationsGranted by remember { mutableStateOf(isOnboardingNotificationsGranted(context)) }
+    var batteryExempt by remember { mutableStateOf(isBatteryOptimizationExempt(context)) }
+
+    var requestedAudio by rememberSaveable { mutableStateOf(false) }
+    var requestedVideo by rememberSaveable { mutableStateOf(false) }
+    var requestedNotifications by rememberSaveable { mutableStateOf(false) }
+
+    var audioPermanentlyDenied by rememberSaveable { mutableStateOf(false) }
+    var videoPermanentlyDenied by rememberSaveable { mutableStateOf(false) }
+    var notificationsPermanentlyDenied by rememberSaveable { mutableStateOf(false) }
+
+    fun refreshAllPermissions() {
+        val prevAudio = audioGranted
+        val prevVideo = videoGranted
+
+        audioGranted = MediaScanner.hasAudioPermission(context)
+        videoGranted = MediaScanner.hasVideoPermission(context)
+        notificationsGranted = isOnboardingNotificationsGranted(context)
+        batteryExempt = isBatteryOptimizationExempt(context)
+
+        if (audioGranted) {
+            audioPermanentlyDenied = false
+            if (!prevAudio) onAudioPermissionChanged(true)
+        }
+        if (videoGranted) {
+            videoPermanentlyDenied = false
+            if (!prevVideo) onVideoPermissionChanged(true)
+        }
+        if (notificationsGranted) {
+            notificationsPermanentlyDenied = false
+        }
     }
 
-    var audioDeniedOnce by remember { mutableStateOf(false) }
-    var videoDeniedOnce by remember { mutableStateOf(false) }
-    var notifDeniedOnce by remember { mutableStateOf(false) }
-
-    fun refreshStates() {
-        val nextAudio = MediaScanner.hasAudioPermission(context)
-        val nextVideo = MediaScanner.hasVideoPermission(context)
-        if (nextAudio != audioGranted) {
-            audioGranted = nextAudio
-            onAudioPermissionChanged(nextAudio)
-        }
-        if (nextVideo != videoGranted) {
-            videoGranted = nextVideo
-            onVideoPermissionChanged(nextVideo)
-        }
-        notificationsGranted = isNotificationsGranted(context)
-        batteryOptIgnored = isIgnoringBatteryOptimizations(context)
+    // Notify caller if required media permissions were already granted before entering onboarding.
+    LaunchedEffect(Unit) {
+        if (audioGranted) onAudioPermissionChanged(true)
+        if (videoGranted) onVideoPermissionChanged(true)
     }
 
     DisposableEffect(lifecycleOwner) {
-        val obs = LifecycleEventObserver { _, event ->
+        val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
-                refreshStates()
+                refreshAllPermissions()
             }
         }
-        lifecycleOwner.lifecycle.addObserver(obs)
-        onDispose { lifecycleOwner.lifecycle.removeObserver(obs) }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-    val mediaPermLauncher = rememberLauncherForActivityResult(
+    val mediaPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestMultiplePermissions()
     ) { grants ->
-        val nextAudio = grants[MediaScanner.requiredAudioPermission()] == true ||
-            MediaScanner.hasAudioPermission(context)
-        val nextVideo = grants[MediaScanner.requiredVideoPermission()] == true ||
-            MediaScanner.hasVideoPermission(context)
-        if (!nextAudio) audioDeniedOnce = true
-        if (!nextVideo) videoDeniedOnce = true
-        audioGranted = nextAudio
-        videoGranted = nextVideo
-        onAudioPermissionChanged(nextAudio)
-        onVideoPermissionChanged(nextVideo)
-    }
-
-    val notifPermLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestPermission()
-    ) { granted ->
-        if (!granted) notifDeniedOnce = true
-        notificationsGranted = granted || isNotificationsGranted(context)
-    }
-
-    fun openAppSettings() {
-        val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
-            data = Uri.fromParts("package", context.packageName, null)
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        }
-        runCatching { context.startActivity(intent) }
-    }
-
-    fun requestBatteryExemption() {
-        runCatching {
-            val intent = Intent(
-                Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
-                Uri.parse("package:${context.packageName}")
-            ).apply {
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            }
-            context.startActivity(intent)
-        }.onFailure {
-            runCatching {
-                context.startActivity(
-                    Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS).apply {
-                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                    }
-                )
-            }
-        }
-    }
-
-    val requiredItems = buildList {
         val audioPerm = MediaScanner.requiredAudioPermission()
         val videoPerm = MediaScanner.requiredVideoPermission()
-        if (audioPerm == videoPerm) {
-            add(
-                OnboardingPermissionItem(
-                    id = "media_all",
-                    title = "Media Library Access",
-                    subtitle = "Scan your audio & video files so playback starts instantly",
-                    icon = MikaIcons.MusicNote,
-                    granted = audioGranted && videoGranted,
-                    permanentlyDenied = audioDeniedOnce && !audioGranted,
-                    actionLabel = "Allow",
-                    onRequest = {
-                        mediaPermLauncher.launch(MediaScanner.requiredMediaPermissions().toTypedArray())
-                    }
-                )
+
+        val nowAudio = grants[audioPerm] == true || MediaScanner.hasAudioPermission(context)
+        val nowVideo = grants[videoPerm] == true || MediaScanner.hasVideoPermission(context)
+
+        if (grants.containsKey(audioPerm)) {
+            audioPermanentlyDenied = shouldMarkPermanentlyDenied(
+                hasBeenRequested = requestedAudio,
+                isGranted = nowAudio,
+                shouldShowRationale = activity?.let {
+                    ActivityCompat.shouldShowRequestPermissionRationale(it, audioPerm)
+                } ?: false
             )
-        } else {
-            add(
-                OnboardingPermissionItem(
-                    id = "media_audio",
-                    title = "Music & Audio Access",
-                    subtitle = "Find your songs, albums, lyrics & folders in the background",
-                    icon = MikaIcons.MusicNote,
-                    granted = audioGranted,
-                    permanentlyDenied = audioDeniedOnce && !audioGranted,
-                    actionLabel = "Allow",
-                    onRequest = { mediaPermLauncher.launch(arrayOf(audioPerm)) }
-                )
+        }
+        if (grants.containsKey(videoPerm)) {
+            videoPermanentlyDenied = shouldMarkPermanentlyDenied(
+                hasBeenRequested = requestedVideo,
+                isGranted = nowVideo,
+                shouldShowRationale = activity?.let {
+                    ActivityCompat.shouldShowRequestPermissionRationale(it, videoPerm)
+                } ?: false
             )
-            add(
-                OnboardingPermissionItem(
-                    id = "media_video",
-                    title = "Video Access",
-                    subtitle = "Index device videos with crisp thumbnails and resume points",
-                    icon = MikaIcons.VideoLinear,
-                    granted = videoGranted,
-                    permanentlyDenied = videoDeniedOnce && !videoGranted,
-                    actionLabel = "Allow",
-                    onRequest = { mediaPermLauncher.launch(arrayOf(videoPerm)) }
-                )
+        }
+
+        audioGranted = nowAudio
+        videoGranted = nowVideo
+        onAudioPermissionChanged(nowAudio)
+        onVideoPermissionChanged(nowVideo)
+    }
+
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        val nowGranted = granted || isOnboardingNotificationsGranted(context)
+        notificationsGranted = nowGranted
+        if (isTiramisuOrAbove) {
+            notificationsPermanentlyDenied = shouldMarkPermanentlyDenied(
+                hasBeenRequested = requestedNotifications,
+                isGranted = nowGranted,
+                shouldShowRationale = activity?.let {
+                    ActivityCompat.shouldShowRequestPermissionRationale(it, Manifest.permission.POST_NOTIFICATIONS)
+                } ?: false
             )
         }
     }
 
-    val optionalItems = buildList {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            add(
-                OnboardingPermissionItem(
-                    id = "notifications",
-                    title = "Playback Notifications",
-                    subtitle = "Show lock screen and shade media controls while listening",
-                    icon = MikaIcons.NotificationBell,
-                    granted = notificationsGranted,
-                    permanentlyDenied = notifDeniedOnce && !notificationsGranted,
-                    actionLabel = "Allow",
-                    onRequest = { notifPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) }
-                )
-            )
-        }
-        add(
-            OnboardingPermissionItem(
-                id = "battery",
-                title = "Unrestricted Playback",
-                subtitle = "Exempt Mika from battery optimization to stop background cutouts",
-                icon = MikaIcons.Speedometer,
-                granted = batteryOptIgnored,
-                permanentlyDenied = false,
-                actionLabel = "Allow",
-                onRequest = { requestBatteryExemption() }
-            )
+    val permissionItems = remember(
+        isTiramisuOrAbove,
+        audioGranted,
+        videoGranted,
+        notificationsGranted,
+        batteryExempt,
+        audioPermanentlyDenied,
+        videoPermanentlyDenied,
+        notificationsPermanentlyDenied
+    ) {
+        buildOnboardingPermissionItems(
+            isTiramisuOrAbove = isTiramisuOrAbove,
+            audioGranted = audioGranted,
+            videoGranted = videoGranted,
+            notificationsGranted = notificationsGranted,
+            batteryOptimizationExempt = batteryExempt,
+            audioPermanentlyDenied = audioPermanentlyDenied,
+            videoPermanentlyDenied = videoPermanentlyDenied,
+            notificationsPermanentlyDenied = notificationsPermanentlyDenied
         )
     }
+    val requiredItems = remember(permissionItems) { permissionItems.filter { it.isRequired } }
+    val optionalItems = remember(permissionItems) { permissionItems.filterNot { it.isRequired } }
+    val progress = remember(permissionItems) { computeOnboardingProgress(permissionItems) }
 
-    val allItems = requiredItems + optionalItems
-    val grantedCount = allItems.count { it.granted }
-    val totalCount = allItems.size.coerceAtLeast(1)
-    val allRequiredGranted = requiredItems.all { it.granted }
-    val anyDenied = allItems.any { it.permanentlyDenied }
-    val progressAnim by animateFloatAsState(
-        targetValue = grantedCount.toFloat() / totalCount.toFloat(),
-        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+    val animatedProgress by animateFloatAsState(
+        targetValue = progress.progressFraction,
+        animationSpec = spring(stiffness = 280f, dampingRatio = 0.85f),
         label = "onboarding_progress"
     )
+
+    val requestSinglePermission: (OnboardingPermissionKind) -> Unit = { kind ->
+        when (kind) {
+            OnboardingPermissionKind.MEDIA_STORAGE -> {
+                requestedAudio = true
+                requestedVideo = true
+                mediaPermissionLauncher.launch(MediaScanner.requiredMediaPermissions().toTypedArray())
+            }
+            OnboardingPermissionKind.AUDIO -> {
+                requestedAudio = true
+                mediaPermissionLauncher.launch(arrayOf(MediaScanner.requiredAudioPermission()))
+            }
+            OnboardingPermissionKind.VIDEO -> {
+                requestedVideo = true
+                mediaPermissionLauncher.launch(arrayOf(MediaScanner.requiredVideoPermission()))
+            }
+            OnboardingPermissionKind.NOTIFICATIONS -> {
+                if (isTiramisuOrAbove) {
+                    requestedNotifications = true
+                    notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                } else {
+                    openAppDetailsSettings(context)
+                }
+            }
+            OnboardingPermissionKind.BATTERY_OPTIMIZATION -> {
+                openBatteryOptimizationSettings(context)
+            }
+        }
+    }
+
+    val requestMissingRequired: () -> Unit = {
+        val missing = buildList {
+            if (!audioGranted) {
+                requestedAudio = true
+                add(MediaScanner.requiredAudioPermission())
+            }
+            if (!videoGranted) {
+                requestedVideo = true
+                add(MediaScanner.requiredVideoPermission())
+            }
+        }.distinct()
+        if (missing.isNotEmpty()) {
+            mediaPermissionLauncher.launch(missing.toTypedArray())
+        }
+    }
+
+    val allMissingRequiredPermanentlyDenied = !progress.allRequiredGranted &&
+        requiredItems.filterNot { it.isGranted }.all { it.isPermanentlyDenied }
+
+    val bgBrush = remember(mikaColors.isDark, mikaColors.accent, mikaColors.accentSecondary, mikaColors.surfaceDeep) {
+        Brush.verticalGradient(
+            colors = if (mikaColors.isDark) {
+                listOf(
+                    mikaColors.accent.copy(alpha = 0.18f),
+                    mikaColors.surfaceDeep,
+                    mikaColors.surfaceDeep
+                )
+            } else {
+                listOf(
+                    mikaColors.accent.copy(alpha = 0.10f),
+                    mikaColors.surfaceDeep,
+                    mikaColors.surfaceDeep
+                )
+            }
+        )
+    }
 
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(
-                Brush.verticalGradient(
-                    colors = listOf(
-                        MaterialTheme.colorScheme.background,
-                        accent.copy(alpha = 0.06f),
-                        MaterialTheme.colorScheme.background
-                    )
-                )
-            )
+            .background(MaterialTheme.colorScheme.background)
+            .background(bgBrush)
+            .windowInsetsPadding(WindowInsets.safeDrawing)
             .testTag("onboarding_screen")
     ) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .statusBarsPadding()
-                .navigationBarsPadding()
+                .widthIn(max = 560.dp)
+                .align(Alignment.TopCenter),
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            LazyColumn(
+            Column(
                 modifier = Modifier
                     .weight(1f)
-                    .fillMaxWidth(),
-                contentPadding = PaddingValues(horizontal = 20.dp, vertical = 20.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 20.dp, vertical = 20.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                item {
-                    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                        Box(
-                            modifier = Modifier
-                                .size(62.dp)
-                                .clip(RoundedCornerShape(18.dp))
-                                .background(
-                                    Brush.linearGradient(listOf(accent, secondary))
-                                ),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = MikaIcons.MusicNote,
-                                contentDescription = "Mika Player",
-                                tint = Color.White,
-                                modifier = Modifier.size(32.dp)
-                            )
-                        }
-                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text(
-                                text = "Welcome to Mika Player",
-                                style = MaterialTheme.typography.headlineMedium.copy(
-                                    fontWeight = FontWeight.ExtraBold,
-                                    letterSpacing = (-0.5).sp
-                                ),
-                                color = MaterialTheme.colorScheme.onBackground
-                            )
-                            Text(
-                                text = "Your offline music & video studio with 10-band EQ, synchronized lyrics, radio, and smart playlists.",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-
-                        // Progress card
-                        Surface(
-                            shape = RoundedCornerShape(16.dp),
-                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                            border = BorderStroke(1.dp, accent.copy(alpha = 0.22f)),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Column(
-                                modifier = Modifier.padding(14.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text(
-                                        text = "Setup Progress",
-                                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                                        color = MaterialTheme.colorScheme.onSurface
-                                    )
-                                    Text(
-                                        text = "$grantedCount/$totalCount granted",
-                                        style = MaterialTheme.typography.labelLarge.copy(
-                                            fontWeight = FontWeight.ExtraBold,
-                                            fontFeatureSettings = "tnum"
-                                        ),
-                                        color = accent,
-                                        modifier = Modifier.testTag("onboarding_progress_text")
-                                    )
-                                }
-                                LinearProgressIndicator(
-                                    progress = { progressAnim },
-                                    color = accent,
-                                    trackColor = accent.copy(alpha = 0.16f),
-                                    strokeCap = StrokeCap.Round,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .height(6.dp)
-                                        .clip(CircleShape)
-                                )
-                            }
-                        }
-                    }
-                }
-
-                // Required section
-                item {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(top = 6.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                // Welcome Hero Header
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalAlignment = Alignment.Start,
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(20.dp),
+                        color = mikaColors.surfaceCard,
+                        border = BorderStroke(1.dp, mikaColors.accent.copy(alpha = 0.35f)),
+                        tonalElevation = 2.dp
                     ) {
-                        Text(
-                            text = "REQUIRED",
-                            style = MaterialTheme.typography.labelMedium.copy(
-                                fontWeight = FontWeight.ExtraBold,
-                                letterSpacing = 1.sp
-                            ),
-                            color = accent
-                        )
-                        if (!allRequiredGranted && requiredItems.size > 1) {
-                            TextButton(
-                                onClick = {
-                                    mediaPermLauncher.launch(MediaScanner.requiredMediaPermissions().toTypedArray())
-                                },
-                                modifier = Modifier.testTag("onboarding_allow_all_required")
-                            ) {
-                                Text("Allow All", fontWeight = FontWeight.Bold)
-                            }
-                        }
-                    }
-                }
-
-                items(requiredItems.size, key = { requiredItems[it].id }) { index ->
-                    val item = requiredItems[index]
-                    OnboardingPermissionRow(
-                        item = item,
-                        isRequired = true,
-                        accent = accent,
-                        onOpenSettings = ::openAppSettings
-                    )
-                }
-
-                // Optional section
-                item {
-                    Text(
-                        text = "OPTIONAL · SKIPPABLE",
-                        style = MaterialTheme.typography.labelMedium.copy(
-                            fontWeight = FontWeight.ExtraBold,
-                            letterSpacing = 1.sp
-                        ),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = 8.dp)
-                    )
-                }
-
-                items(optionalItems.size, key = { optionalItems[it].id }) { index ->
-                    val item = optionalItems[index]
-                    OnboardingPermissionRow(
-                        item = item,
-                        isRequired = false,
-                        accent = accent,
-                        onOpenSettings = ::openAppSettings
-                    )
-                }
-
-                if (anyDenied) {
-                    item {
-                        Surface(
-                            onClick = ::openAppSettings,
-                            shape = RoundedCornerShape(14.dp),
-                            color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.55f),
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.35f)),
+                        Image(
+                            painter = painterResource(id = R.drawable.ic_launcher_default_img),
+                            contentDescription = "Mika Player app icon",
+                            contentScale = ContentScale.Crop,
                             modifier = Modifier
-                                .fillMaxWidth()
-                                .testTag("onboarding_open_settings_banner")
+                                .size(64.dp)
+                                .clip(RoundedCornerShape(20.dp))
+                        )
+                    }
+
+                    Text(
+                        text = "Welcome to Mika Player",
+                        fontFamily = headingFont,
+                        fontSize = 28.sp,
+                        lineHeight = 34.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onBackground,
+                        modifier = Modifier.testTag("onboarding_welcome_title")
+                    )
+
+                    Text(
+                        text = "Your private local audio and video player with lossless playback, synced lyrics, smart playlists, and full theme customization. Grant the permissions below to get started.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        lineHeight = 20.sp
+                    )
+                }
+
+                // Overall progress card
+                Surface(
+                    shape = RoundedCornerShape(18.dp),
+                    color = mikaColors.surfaceCard,
+                    border = BorderStroke(1.dp, mikaColors.glassBorder),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("onboarding_progress_card")
+                ) {
+                    Column(
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 14.dp, vertical = 12.dp),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 Icon(
-                                    imageVector = MikaIcons.Settings,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.error,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                                Text(
-                                    text = "Permission denied? Tap to Open App Settings",
-                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                                    color = MaterialTheme.colorScheme.onErrorContainer,
-                                    modifier = Modifier.weight(1f)
-                                )
-                                Icon(
-                                    imageVector = MikaIcons.ArrowRight,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onErrorContainer,
+                                    imageVector = MikaIcons.Shield,
+                                    contentDescription = "Permissions progress",
+                                    tint = mikaColors.accent,
                                     modifier = Modifier.size(18.dp)
                                 )
+                                Text(
+                                    text = "Setup Progress",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
                             }
+                            Text(
+                                text = formatPermissionProgressLabel(progress.totalGranted, progress.totalCount),
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.SemiBold,
+                                color = mikaColors.accent,
+                                modifier = Modifier.testTag("onboarding_progress_label")
+                            )
                         }
+
+                        LinearProgressIndicator(
+                            progress = { animatedProgress },
+                            color = mikaColors.accent,
+                            trackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f),
+                            strokeCap = StrokeCap.Round,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(6.dp)
+                                .clip(CircleShape)
+                        )
                     }
                 }
+
+                // Required Permissions Section
+                OnboardingSectionHeader(
+                    title = "Required",
+                    badgeText = formatPermissionProgressLabel(progress.requiredGranted, progress.requiredTotal),
+                    accentColor = mikaColors.accent,
+                    modifier = Modifier.testTag("onboarding_required_header")
+                )
+
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    requiredItems.forEach { item ->
+                        OnboardingPermissionRow(
+                            item = item,
+                            accentColor = mikaColors.accent,
+                            cardColor = mikaColors.surfaceCard,
+                            borderColor = if (item.isGranted) {
+                                mikaColors.accent.copy(alpha = 0.45f)
+                            } else {
+                                mikaColors.glassBorder
+                            },
+                            onAllowClick = { requestSinglePermission(item.kind) },
+                            onOpenSettingsClick = { openAppDetailsSettings(context) }
+                        )
+                    }
+                }
+
+                // Optional Permissions Section
+                Spacer(modifier = Modifier.height(4.dp))
+                OnboardingSectionHeader(
+                    title = "Optional",
+                    badgeText = "Skippable · ${formatPermissionProgressLabel(progress.optionalGranted, progress.optionalTotal)}",
+                    accentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.testTag("onboarding_optional_header")
+                )
+
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    optionalItems.forEach { item ->
+                        OnboardingPermissionRow(
+                            item = item,
+                            accentColor = mikaColors.accent,
+                            cardColor = mikaColors.surfaceCard.copy(alpha = 0.90f),
+                            borderColor = if (item.isGranted) {
+                                mikaColors.accent.copy(alpha = 0.35f)
+                            } else {
+                                mikaColors.glassBorder
+                            },
+                            onAllowClick = { requestSinglePermission(item.kind) },
+                            onOpenSettingsClick = { openAppDetailsSettings(context) }
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(8.dp))
             }
 
-            // Bottom Launch CTA
+            // Bottom Action Bar
             Surface(
-                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
-                tonalElevation = 4.dp,
+                color = mikaColors.surfaceDeep.copy(alpha = 0.94f),
+                border = BorderStroke(1.dp, mikaColors.glassBorder.copy(alpha = 0.6f)),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 20.dp, vertical = 14.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     AnimatedVisibility(
-                        visible = allRequiredGranted,
-                        enter = fadeIn() + scaleIn(initialScale = 0.95f)
+                        visible = progress.allRequiredGranted,
+                        enter = fadeIn() + scaleIn(initialScale = 0.94f) + slideInVertically { it / 3 },
+                        exit = fadeOut()
                     ) {
                         Button(
                             onClick = onLaunch,
                             shape = RoundedCornerShape(16.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = accent),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = mikaColors.accent,
+                                contentColor = Color.White
+                            ),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .heightIn(min = 52.dp)
@@ -513,33 +642,73 @@ fun OnboardingScreen(
                         ) {
                             Text(
                                 text = "Launch",
-                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold)
+                                fontFamily = headingFont,
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.SemiBold
                             )
-                            Spacer(Modifier.width(8.dp))
+                            Spacer(modifier = Modifier.width(8.dp))
                             Icon(
                                 imageVector = MikaIcons.ArrowRight,
-                                contentDescription = null,
-                                modifier = Modifier.size(20.dp)
+                                contentDescription = "Launch Mika Player",
+                                modifier = Modifier.size(18.dp)
                             )
                         }
                     }
-                    if (!allRequiredGranted) {
-                        Button(
-                            onClick = {
-                                mediaPermLauncher.launch(MediaScanner.requiredMediaPermissions().toTypedArray())
-                            },
-                            shape = RoundedCornerShape(16.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = accent),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = 52.dp)
-                                .testTag("onboarding_grant_required_button")
-                        ) {
-                            Text(
-                                text = "Grant Required Access",
-                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
-                            )
+
+                    if (!progress.allRequiredGranted) {
+                        if (allMissingRequiredPermanentlyDenied) {
+                            Button(
+                                onClick = { openAppDetailsSettings(context) },
+                                shape = RoundedCornerShape(16.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = mikaColors.accent,
+                                    contentColor = Color.White
+                                ),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 52.dp)
+                                    .testTag("onboarding_open_settings_cta")
+                            ) {
+                                Icon(
+                                    imageVector = MikaIcons.Settings,
+                                    contentDescription = "Open App Settings",
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = "Open App Settings",
+                                    fontFamily = headingFont,
+                                    fontSize = 16.sp,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
+                        } else {
+                            Button(
+                                onClick = requestMissingRequired,
+                                shape = RoundedCornerShape(16.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = mikaColors.accent,
+                                    contentColor = Color.White
+                                ),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 52.dp)
+                                    .testTag("onboarding_grant_required_button")
+                            ) {
+                                Text(
+                                    text = "Grant Required Access",
+                                    fontFamily = headingFont,
+                                    fontSize = 16.sp,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
                         }
+
+                        Text(
+                            text = "Grant all required media permissions to unlock Launch.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
                 }
             }
@@ -548,144 +717,217 @@ fun OnboardingScreen(
 }
 
 @Composable
-private fun OnboardingPermissionRow(
-    item: OnboardingPermissionItem,
-    isRequired: Boolean,
-    accent: Color,
-    onOpenSettings: () -> Unit
+private fun OnboardingSectionHeader(
+    title: String,
+    badgeText: String,
+    accentColor: Color,
+    modifier: Modifier = Modifier
 ) {
-    val bgColor by animateColorAsState(
-        targetValue = if (item.granted) accent.copy(alpha = 0.12f) else MaterialTheme.colorScheme.surfaceContainerLow,
-        label = "perm_row_bg"
-    )
-    val borderColor by animateColorAsState(
-        targetValue = when {
-            item.granted -> accent.copy(alpha = 0.45f)
-            item.permanentlyDenied -> MaterialTheme.colorScheme.error.copy(alpha = 0.45f)
-            else -> MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
-        },
-        label = "perm_row_border"
-    )
-    val checkScale by animateFloatAsState(
-        targetValue = if (item.granted) 1f else 0.88f,
-        animationSpec = spring(dampingRatio = 0.55f, stiffness = Spring.StiffnessMedium),
-        label = "perm_check_scale"
-    )
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 4.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onBackground
+        )
+        Text(
+            text = badgeText,
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.Medium,
+            color = accentColor
+        )
+    }
+}
+
+@Composable
+private fun OnboardingPermissionRow(
+    item: OnboardingPermissionItemState,
+    accentColor: Color,
+    cardColor: Color,
+    borderColor: Color,
+    onAllowClick: () -> Unit,
+    onOpenSettingsClick: () -> Unit
+) {
+    val icon: ImageVector = when (item.kind) {
+        OnboardingPermissionKind.MEDIA_STORAGE -> MikaIcons.MusicNote
+        OnboardingPermissionKind.AUDIO -> MikaIcons.MusicNote
+        OnboardingPermissionKind.VIDEO -> MikaIcons.VideoLinear
+        OnboardingPermissionKind.NOTIFICATIONS -> MikaIcons.NotificationBell
+        OnboardingPermissionKind.BATTERY_OPTIMIZATION -> MikaIcons.Clock
+    }
+    val tagKey = item.kind.name.lowercase()
 
     Surface(
         shape = RoundedCornerShape(16.dp),
-        color = bgColor,
+        color = cardColor,
         border = BorderStroke(1.dp, borderColor),
         modifier = Modifier
             .fillMaxWidth()
-            .testTag("onboarding_perm_${item.id}")
+            .testTag("onboarding_item_$tagKey")
     ) {
-        Row(
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 14.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Box(
-                modifier = Modifier
-                    .size(42.dp)
-                    .scale(checkScale)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(
-                        when {
-                            item.granted -> accent
-                            item.permanentlyDenied -> MaterialTheme.colorScheme.errorContainer
-                            else -> MaterialTheme.colorScheme.surfaceContainerHighest
-                        }
-                    ),
-                contentAlignment = Alignment.Center
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Icon(
-                    imageVector = if (item.granted) MikaIcons.Check else item.icon,
-                    contentDescription = if (item.granted) "Granted" else item.title,
-                    tint = when {
-                        item.granted -> MaterialTheme.colorScheme.onPrimary
-                        item.permanentlyDenied -> MaterialTheme.colorScheme.error
-                        else -> if (isRequired) accent else MaterialTheme.colorScheme.onSurfaceVariant
-                    },
-                    modifier = Modifier.size(20.dp)
-                )
-            }
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(2.dp)
-            ) {
-                Text(
-                    text = item.title,
-                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    text = item.subtitle,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-            if (item.granted) {
-                Surface(
-                    shape = CircleShape,
-                    color = accent.copy(alpha = 0.16f)
+                Box(
+                    modifier = Modifier
+                        .size(42.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(
+                            if (item.isGranted) accentColor.copy(alpha = 0.18f)
+                            else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
+                        ),
+                    contentAlignment = Alignment.Center
                 ) {
-                    Text(
-                        text = "Granted",
-                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                        color = accent,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                    Icon(
+                        imageVector = if (item.isGranted) MikaIcons.TickCircle else icon,
+                        contentDescription = if (item.isGranted) "${item.title} granted" else item.title,
+                        tint = if (item.isGranted) accentColor else MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(22.dp)
                     )
                 }
-            } else {
-                Surface(
-                    onClick = {
-                        if (item.permanentlyDenied) onOpenSettings() else item.onRequest()
-                    },
-                    shape = RoundedCornerShape(50),
-                    color = if (item.permanentlyDenied) MaterialTheme.colorScheme.error else accent,
-                    modifier = Modifier
-                        .heightIn(min = 48.dp)
-                        .testTag("onboarding_perm_action_${item.id}")
+
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
-                    Box(
-                        contentAlignment = Alignment.Center,
-                        modifier = Modifier.padding(horizontal = 14.dp)
-                    ) {
-                        Text(
-                            text = if (item.permanentlyDenied) "Settings" else item.actionLabel,
-                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                            color = if (item.permanentlyDenied) {
-                                MaterialTheme.colorScheme.onError
-                            } else {
-                                MaterialTheme.colorScheme.onPrimary
-                            }
-                        )
+                    Text(
+                        text = item.title,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = item.subtitle,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        lineHeight = 16.sp
+                    )
+                }
+
+                when {
+                    item.isGranted -> {
+                        Surface(
+                            shape = CircleShape,
+                            color = accentColor.copy(alpha = 0.16f)
+                        ) {
+                            Text(
+                                text = "Done",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = accentColor,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                            )
+                        }
                     }
+                    item.isPermanentlyDenied -> {
+                        TextButton(
+                            onClick = onOpenSettingsClick,
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .testTag("onboarding_open_settings_$tagKey")
+                        ) {
+                            Text(
+                                text = "Settings",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.SemiBold,
+                                color = accentColor
+                            )
+                        }
+                    }
+                    else -> {
+                        OutlinedButton(
+                            onClick = onAllowClick,
+                            shape = RoundedCornerShape(12.dp),
+                            border = BorderStroke(
+                                1.dp,
+                                if (item.isRequired) accentColor else MaterialTheme.colorScheme.outline
+                            ),
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .testTag("onboarding_allow_$tagKey")
+                        ) {
+                            Text(
+                                text = if (item.kind == OnboardingPermissionKind.BATTERY_OPTIMIZATION) "Set" else "Allow",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.SemiBold,
+                                color = if (item.isRequired) accentColor else MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                    }
+                }
+            }
+
+            if (item.isPermanentlyDenied && !item.isGranted) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Permission denied permanently. Enable it in App Settings.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.weight(1f)
+                    )
                 }
             }
         }
     }
 }
 
-private fun isNotificationsGranted(context: Context): Boolean {
+private fun isOnboardingNotificationsGranted(context: Context): Boolean {
     return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
         ContextCompat.checkSelfPermission(
             context,
             Manifest.permission.POST_NOTIFICATIONS
-        ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+        ) == PackageManager.PERMISSION_GRANTED
     } else {
-        true
+        NotificationManagerCompat.from(context).areNotificationsEnabled()
     }
 }
 
-private fun isIgnoringBatteryOptimizations(context: Context): Boolean {
+private fun isBatteryOptimizationExempt(context: Context): Boolean {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return true
     val pm = context.getSystemService(Context.POWER_SERVICE) as? PowerManager ?: return true
     return pm.isIgnoringBatteryOptimizations(context.packageName)
+}
+
+private fun openAppDetailsSettings(context: Context) {
+    val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+        data = Uri.fromParts("package", context.packageName, null)
+        if (context !is Activity) addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    }
+    runCatching { context.startActivity(intent) }
+}
+
+private fun openBatteryOptimizationSettings(context: Context) {
+    val listIntent = Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS).apply {
+        if (context !is Activity) addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    }
+    val launched = runCatching { context.startActivity(listIntent) }.isSuccess
+    if (!launched) {
+        openAppDetailsSettings(context)
+    }
+}
+
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
 }
