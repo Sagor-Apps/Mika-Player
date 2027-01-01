@@ -98,7 +98,9 @@ fun SongActionDialog(
     onPlayLast: () -> Unit,
     // Multi-selection specific callbacks
     onHideSongs: () -> Unit,
-    onShareSongs: () -> Unit
+    onShareSongs: () -> Unit,
+    // Optional format conversion / audio extraction callback (single item only)
+    onConvertMedia: (() -> Unit)? = null
 ) {
     if (songs.isEmpty()) return
     val mikaColors = LocalMikaColors.current
@@ -365,6 +367,20 @@ fun SongActionDialog(
                                 onTrailingClick = { closeWithAnimation(onOpenLyricsEditor) },
                                 modifier = Modifier.testTag("song_action_edit_tags")
                             )
+                            if (onConvertMedia != null) {
+                                val isVideoTarget = song.mimeType.startsWith("video/", ignoreCase = true)
+                                SongActionMenuRow(
+                                    icon = if (isVideoTarget) MikaIcons.AudioSquare else MikaIcons.SwapHorizontal,
+                                    title = if (isVideoTarget) "Extract Audio" else "Convert Format",
+                                    subtitle = if (isVideoTarget) {
+                                        "Save audio track as M4A, WAV or OGG"
+                                    } else {
+                                        "Convert to M4A, WAV or OGG"
+                                    },
+                                    onRowClick = { closeWithAnimation(onConvertMedia) },
+                                    modifier = Modifier.testTag("song_action_convert_media")
+                                )
+                            }
                             SongActionMenuRow(
                                 icon = MikaIcons.StyleTune,
                                 title = "Advanced",

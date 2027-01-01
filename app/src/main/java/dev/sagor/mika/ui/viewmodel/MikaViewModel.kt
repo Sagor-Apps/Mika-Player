@@ -127,6 +127,7 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -385,7 +386,11 @@ class MikaViewModel(application: Application) : AndroidViewModel(application) {
     private val _liveSoundControl = MutableStateFlow<SoundControlSettings?>(null)
     private var liveSoundControlSyncJob: Job? = null
 
+    private val _isSettingsLoaded = MutableStateFlow(false)
+    val isSettingsLoaded: StateFlow<Boolean> = _isSettingsLoaded.asStateFlow()
+
     val settings: StateFlow<AppSettings> = repository.settingsFlow
+        .onEach { _isSettingsLoaded.value = true }
         .stateIn(viewModelScope, SharingStarted.Eagerly, AppSettings())
 
     val lastPlayedAlbumId: StateFlow<Long> = repository.settingsDataStore.lastPlayedAlbumIdFlow

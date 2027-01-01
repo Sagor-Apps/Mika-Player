@@ -150,6 +150,7 @@ fun VideosScreen(
     onRequestStoragePermission: () -> Unit = {},
     onAddVideosToPlaylist: (List<VideoItem>) -> Unit = {},
     onExcludeFolder: (String) -> Unit = {},
+    onExtractAudio: ((VideoItem) -> Unit)? = null,
     onVideoMoreClick: ((VideoItem) -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
@@ -547,6 +548,7 @@ fun VideosScreen(
                                                     onShare = { onShareVideos(listOf(video)) },
                                                     onInfo = { infoVideo = video },
                                                     onRemove = { deleteTargetVideos(listOf(video)) },
+                                                    onExtractAudio = onExtractAudio?.let { cb -> { cb(video) } },
                                                     onMoreClick = onVideoMoreClick?.let { cb -> { cb(video) } }
                                                 )
                                             }
@@ -597,6 +599,7 @@ fun VideosScreen(
                                                     onShare = { onShareVideos(listOf(video)) },
                                                     onInfo = { infoVideo = video },
                                                     onRemove = { deleteTargetVideos(listOf(video)) },
+                                                    onExtractAudio = onExtractAudio?.let { cb -> { cb(video) } },
                                                     onMoreClick = onVideoMoreClick?.let { cb -> { cb(video) } }
                                                 )
                                             }
@@ -664,6 +667,7 @@ fun VideosScreen(
                                                         onShare = { onShareVideos(listOf(video)) },
                                                         onInfo = { infoVideo = video },
                                                         onRemove = { deleteTargetVideos(listOf(video)) },
+                                                        onExtractAudio = onExtractAudio?.let { cb -> { cb(video) } },
                                                         onMoreClick = onVideoMoreClick?.let { cb -> { cb(video) } }
                                                     )
                                                 }
@@ -732,6 +736,7 @@ fun VideosScreen(
                                                         onShare = { onShareVideos(listOf(video)) },
                                                         onInfo = { infoVideo = video },
                                                         onRemove = { deleteTargetVideos(listOf(video)) },
+                                                        onExtractAudio = onExtractAudio?.let { cb -> { cb(video) } },
                                                         onMoreClick = onVideoMoreClick?.let { cb -> { cb(video) } }
                                                     )
                                                 }
@@ -800,6 +805,7 @@ fun VideosScreen(
                                                         onShare = { onShareVideos(listOf(video)) },
                                                         onInfo = { infoVideo = video },
                                                         onRemove = { deleteTargetVideos(listOf(video)) },
+                                                        onExtractAudio = onExtractAudio?.let { cb -> { cb(video) } },
                                                         onMoreClick = onVideoMoreClick?.let { cb -> { cb(video) } }
                                                     )
                                                 }
@@ -1100,6 +1106,7 @@ internal fun VideoGridCard(
     onInfo: () -> Unit,
     onRemove: () -> Unit,
     onEditTags: (() -> Unit)? = null,
+    onExtractAudio: (() -> Unit)? = null,
     onMoreClick: (() -> Unit)? = null
 ) {
     val accent = MaterialTheme.colorScheme.primary
@@ -1204,7 +1211,8 @@ internal fun VideoGridCard(
                             onHide = onHide,
                             onShare = onShare,
                             onInfo = onInfo,
-                            onRemove = onRemove
+                            onRemove = onRemove,
+                            onExtractAudio = onExtractAudio
                         )
                     }
                 }
@@ -1233,6 +1241,7 @@ internal fun VideoListCard(
     onInfo: () -> Unit,
     onRemove: () -> Unit,
     onEditTags: (() -> Unit)? = null,
+    onExtractAudio: (() -> Unit)? = null,
     onMoreClick: (() -> Unit)? = null
 ) {
     val accent = MaterialTheme.colorScheme.primary
@@ -1372,7 +1381,8 @@ internal fun VideoListCard(
                         onHide = onHide,
                         onShare = onShare,
                         onInfo = onInfo,
-                        onRemove = onRemove
+                        onRemove = onRemove,
+                        onExtractAudio = onExtractAudio
                     )
                 }
             }
@@ -1400,6 +1410,7 @@ internal fun VideoCompactGridCard(
     onInfo: () -> Unit,
     onRemove: () -> Unit,
     onEditTags: (() -> Unit)? = null,
+    onExtractAudio: (() -> Unit)? = null,
     onMoreClick: (() -> Unit)? = null
 ) {
     val accent = MaterialTheme.colorScheme.primary
@@ -1474,7 +1485,8 @@ internal fun VideoCompactGridCard(
                             onHide = onHide,
                             onShare = onShare,
                             onInfo = onInfo,
-                            onRemove = onRemove
+                            onRemove = onRemove,
+                            onExtractAudio = onExtractAudio
                         )
                     }
                 }
@@ -1527,6 +1539,7 @@ internal fun VideoCompactListCard(
     onInfo: () -> Unit,
     onRemove: () -> Unit,
     onEditTags: (() -> Unit)? = null,
+    onExtractAudio: (() -> Unit)? = null,
     onMoreClick: (() -> Unit)? = null
 ) {
     val accent = MaterialTheme.colorScheme.primary
@@ -1641,7 +1654,8 @@ internal fun VideoCompactListCard(
                         onHide = onHide,
                         onShare = onShare,
                         onInfo = onInfo,
-                        onRemove = onRemove
+                        onRemove = onRemove,
+                        onExtractAudio = onExtractAudio
                     )
                 }
             }
@@ -1665,7 +1679,8 @@ fun VideoItemDropdownMenu(
     hideLabel: String = "Hide",
     onShare: (() -> Unit)? = null,
     onInfo: (() -> Unit)? = null,
-    onRemove: (() -> Unit)? = null
+    onRemove: (() -> Unit)? = null,
+    onExtractAudio: (() -> Unit)? = null
 ) {
     MikaDropdownMenu(
         expanded = expanded,
@@ -1740,6 +1755,13 @@ fun VideoItemDropdownMenu(
                 onClick = { onDismiss(); onShare() }
             )
         }
+        if (onExtractAudio != null) {
+            MikaDropdownMenuItem(
+                leadingIcon = { Icon(MikaIcons.AudioSquare, null, modifier = Modifier.size(18.dp)) },
+                text = { Text("Extract Audio", fontWeight = FontWeight.Bold) },
+                onClick = { onDismiss(); onExtractAudio() }
+            )
+        }
         if (onInfo != null) {
             MikaDropdownMenuItem(
                 leadingIcon = { Icon(MikaIcons.InfoCircle, null, modifier = Modifier.size(18.dp)) },
@@ -1790,6 +1812,7 @@ internal fun VideoWideFeedCard(
     onInfo: () -> Unit,
     onRemove: () -> Unit,
     onEditTags: (() -> Unit)? = null,
+    onExtractAudio: (() -> Unit)? = null,
     onMoreClick: (() -> Unit)? = null
 ) {
     val accent = MaterialTheme.colorScheme.primary
@@ -1931,7 +1954,8 @@ internal fun VideoWideFeedCard(
                             onHide = onHide,
                             onShare = onShare,
                             onInfo = onInfo,
-                            onRemove = onRemove
+                            onRemove = onRemove,
+                            onExtractAudio = onExtractAudio
                         )
                     }
                 }

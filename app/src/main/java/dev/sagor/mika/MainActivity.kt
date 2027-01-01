@@ -1049,6 +1049,7 @@ fun MikaAppRoot(
         viewModel.onFirstFrameRendered()
     }
 
+    val isSettingsLoaded by viewModel.isSettingsLoaded.collectAsStateWithLifecycle()
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val lastPlayedAlbumId by viewModel.lastPlayedAlbumId.collectAsStateWithLifecycle()
     val lastPlayedArtistId by viewModel.lastPlayedArtistId.collectAsStateWithLifecycle()
@@ -1190,8 +1191,8 @@ fun MikaAppRoot(
         audioPermissionLauncher.launch(perms)
     }
 
-    LaunchedEffect(settings.hasCompletedOnboarding) {
-        if (settings.hasCompletedOnboarding && (!hasAudioPermission || !hasVideoPermission)) {
+    LaunchedEffect(isSettingsLoaded, settings.hasCompletedOnboarding) {
+        if (isSettingsLoaded && settings.hasCompletedOnboarding && (!hasAudioPermission || !hasVideoPermission)) {
             requestAudioPermissions()
         }
     }
@@ -1503,6 +1504,7 @@ fun MikaAppRoot(
     var infoVideo by remember { mutableStateOf<VideoItem?>(null) }
     var tagEditorSongs by remember { mutableStateOf<List<Song>?>(null) }
     var tagEditorVideos by remember { mutableStateOf<List<VideoItem>?>(null) }
+    var converterTarget by remember { mutableStateOf<dev.sagor.mika.media.MediaConverterTarget?>(null) }
     var renameTargetSong by remember { mutableStateOf<Song?>(null) }
     var playlistSongIdsToAdd by remember { mutableStateOf<List<Long>?>(null) }
     var folderTransferSongs by remember { mutableStateOf<List<Song>?>(null) }
@@ -1874,6 +1876,7 @@ fun MikaAppRoot(
         infoVideo != null ||
         tagEditorSongs != null ||
         tagEditorVideos != null ||
+        converterTarget != null ||
         renameTargetSong != null ||
         playlistSongIdsToAdd != null ||
         folderTransferSongs != null ||
@@ -1896,6 +1899,16 @@ fun MikaAppRoot(
         autoAccentPair = brightArtworkColors,
         songPlayerAccentOverride = songPlayerAccentOverride
     ) {
+        // Avoid flashing OnboardingScreen before DataStore emits the persisted settings value.
+        if (!isSettingsLoaded) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(MaterialTheme.colorScheme.background)
+            )
+            return@MikaTheme
+        }
+
         // Show the welcome & permission onboarding screen before any OS permission dialog or app chrome.
         if (!settings.hasCompletedOnboarding) {
             OnboardingScreen(
@@ -3911,6 +3924,9 @@ fun MikaAppRoot(
                                     }
                                 },
                                 onExcludeFolder = viewModel::toggleExcludedFolder,
+                                onExtractAudio = { video ->
+                                    converterTarget = dev.sagor.mika.media.MediaConverterTarget.fromVideo(video)
+                                },
                                 onVideoMoreClick = openVideoActionWindow
                             )
                         }
@@ -5504,6 +5520,48 @@ fun MikaAppRoot(
                                 viewModel.clearSelection()
                             }
                         }
+                    },
+                    onConvertMedia = if (liveActionTargets.size == 1 && !primarySong.isLiveStream) {
+                        {
+                            converterTarget = if (primaryActionVideo != null) {
+                                dev.sagor.mika.media.MediaConverterTarget.fromVideo(primaryActionVideo)
+                            } else {
+                                dev.sagor.mika.media.MediaConverterTarget.fromSong(primarySong)
+                            }
+                        }
+                    } else null
+                )
+            }
+
+            converterTarget?.let { activeTarget ->
+                dev.sagor.mika.ui.components.MediaConverterSheet(
+                    target = activeTarget,
+                    onDismiss = { converterTarget = null },
+                    onConversionCompleted = { result ->
+                        viewModel.rescanLibrary()
+                        coroutineScope.launch {
+                            snackbarHostState.showSnackbar("Saved ${result.displayName}")
+                        }
+                    },
+                    onPlayConverted = { result ->
+                        val tempSong = Song(
+                            id = -System.currentTimeMillis(),
+                            title = result.displayName.substringBeforeLast('.'),
+                            artist = if (activeTarget.isVideo) "Extracted from ${activeTarget.title}" else activeTarget.subtitle,
+                            album = "Mika Converted",
+                            albumId = -901L,
+                            artistId = -901L,
+                            durationMs = activeTarget.durationMs,
+                            contentUri = result.outputUri.toString(),
+                            filePath = "",
+                            folderPath = "/${result.relativeLocation}",
+                            folderName = dev.sagor.mika.media.MediaConverterEngine.CONVERTED_SUBFOLDER,
+                            mimeType = result.format.mimeType,
+                            sizeBytes = result.sizeBytes,
+                            dateAddedSec = System.currentTimeMillis() / 1000L,
+                            dateModifiedSec = System.currentTimeMillis() / 1000L
+                        )
+                        viewModel.playSong(tempSong, listOf(tempSong))
                     }
                 )
             }

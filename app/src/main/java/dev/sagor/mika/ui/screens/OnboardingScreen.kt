@@ -58,6 +58,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -82,17 +83,23 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.R
+import dev.sagor.mika.cache.CacheStorage
 import dev.sagor.mika.media.MediaScanner
 import dev.sagor.mika.ui.icons.MikaIcons
 import dev.sagor.mika.ui.theme.LocalMikaColors
 import dev.sagor.mika.ui.theme.LocalMikaHeadingFontFamily
+import dev.sagor.mika.util.AppStorageManager
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 enum class OnboardingPermissionKind {
     MEDIA_STORAGE,
     AUDIO,
     VIDEO,
     NOTIFICATIONS,
-    BATTERY_OPTIMIZATION
+    BATTERY_OPTIMIZATION,
+    ALL_FILES_ACCESS
 }
 
 @Immutable
@@ -135,7 +142,9 @@ fun buildOnboardingPermissionItems(
     batteryOptimizationExempt: Boolean,
     audioPermanentlyDenied: Boolean = false,
     videoPermanentlyDenied: Boolean = false,
-    notificationsPermanentlyDenied: Boolean = false
+    notificationsPermanentlyDenied: Boolean = false,
+    showAllFilesAccess: Boolean = false,
+    allFilesAccessGranted: Boolean = false
 ): List<OnboardingPermissionItemState> = buildList {
     if (isTiramisuOrAbove) {
         add(
@@ -192,6 +201,18 @@ fun buildOnboardingPermissionItems(
             isPermanentlyDenied = false
         )
     )
+    if (showAllFilesAccess) {
+        add(
+            OnboardingPermissionItemState(
+                kind = OnboardingPermissionKind.ALL_FILES_ACCESS,
+                title = "All Files Access",
+                subtitle = "Optional: manage backups, lyrics & backgrounds in Mika Player folder.",
+                isRequired = false,
+                isGranted = allFilesAccessGranted,
+                isPermanentlyDenied = false
+            )
+        )
+    }
 }
 
 fun computeOnboardingProgress(items: List<OnboardingPermissionItemState>): OnboardingProgressSummary {
@@ -213,14 +234,18 @@ fun computeOnboardingProgress(
     audioGranted: Boolean,
     videoGranted: Boolean,
     notificationsGranted: Boolean,
-    batteryOptimizationExempt: Boolean
+    batteryOptimizationExempt: Boolean,
+    showAllFilesAccess: Boolean = false,
+    allFilesAccessGranted: Boolean = false
 ): OnboardingProgressSummary = computeOnboardingProgress(
     buildOnboardingPermissionItems(
         isTiramisuOrAbove = isTiramisuOrAbove,
         audioGranted = audioGranted,
         videoGranted = videoGranted,
         notificationsGranted = notificationsGranted,
-        batteryOptimizationExempt = batteryOptimizationExempt
+        batteryOptimizationExempt = batteryOptimizationExempt,
+        showAllFilesAccess = showAllFilesAccess,
+        allFilesAccessGranted = allFilesAccessGranted
     )
 )
 
@@ -237,11 +262,16 @@ fun OnboardingScreen(
     val mikaColors = LocalMikaColors.current
     val headingFont = LocalMikaHeadingFontFamily.current
     val isTiramisuOrAbove = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+    val showAllFilesAccess = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
+    val scope = rememberCoroutineScope()
 
     var audioGranted by remember { mutableStateOf(MediaScanner.hasAudioPermission(context)) }
     var videoGranted by remember { mutableStateOf(MediaScanner.hasVideoPermission(context)) }
     var notificationsGranted by remember { mutableStateOf(isOnboardingNotificationsGranted(context)) }
     var batteryExempt by remember { mutableStateOf(isBatteryOptimizationExempt(context)) }
+    var allFilesAccessGranted by remember {
+        mutableStateOf(showAllFilesAccess && AppStorageManager.hasAllFilesAccess())
+    }
 
     var requestedAudio by rememberSaveable { mutableStateOf(false) }
     var requestedVideo by rememberSaveable { mutableStateOf(false) }
@@ -254,11 +284,14 @@ fun OnboardingScreen(
     fun refreshAllPermissions() {
         val prevAudio = audioGranted
         val prevVideo = videoGranted
+        val prevAllFiles = allFilesAccessGranted
 
         audioGranted = MediaScanner.hasAudioPermission(context)
         videoGranted = MediaScanner.hasVideoPermission(context)
         notificationsGranted = isOnboardingNotificationsGranted(context)
         batteryExempt = isBatteryOptimizationExempt(context)
+        val nowAllFiles = showAllFilesAccess && AppStorageManager.hasAllFilesAccess()
+        allFilesAccessGranted = nowAllFiles
 
         if (audioGranted) {
             audioPermanentlyDenied = false
@@ -270,6 +303,14 @@ fun OnboardingScreen(
         }
         if (notificationsGranted) {
             notificationsPermanentlyDenied = false
+        }
+        if (nowAllFiles && !prevAllFiles) {
+            scope.launch {
+                withContext(Dispatchers.IO) {
+                    AppStorageManager.ensureDefaultSubfolders()
+                    CacheStorage.migrateFallbackToAppRootIfGrantedSync(context)
+                }
+            }
         }
     }
 
@@ -347,7 +388,9 @@ fun OnboardingScreen(
         batteryExempt,
         audioPermanentlyDenied,
         videoPermanentlyDenied,
-        notificationsPermanentlyDenied
+        notificationsPermanentlyDenied,
+        showAllFilesAccess,
+        allFilesAccessGranted
     ) {
         buildOnboardingPermissionItems(
             isTiramisuOrAbove = isTiramisuOrAbove,
@@ -357,7 +400,9 @@ fun OnboardingScreen(
             batteryOptimizationExempt = batteryExempt,
             audioPermanentlyDenied = audioPermanentlyDenied,
             videoPermanentlyDenied = videoPermanentlyDenied,
-            notificationsPermanentlyDenied = notificationsPermanentlyDenied
+            notificationsPermanentlyDenied = notificationsPermanentlyDenied,
+            showAllFilesAccess = showAllFilesAccess,
+            allFilesAccessGranted = allFilesAccessGranted
         )
     }
     val requiredItems = remember(permissionItems) { permissionItems.filter { it.isRequired } }
@@ -395,6 +440,15 @@ fun OnboardingScreen(
             }
             OnboardingPermissionKind.BATTERY_OPTIMIZATION -> {
                 openBatteryOptimizationSettings(context)
+            }
+            OnboardingPermissionKind.ALL_FILES_ACCESS -> {
+                if (activity != null) {
+                    AppStorageManager.requestAllFilesAccess(activity)
+                } else {
+                    runCatching {
+                        context.startActivity(AppStorageManager.createManageAllFilesIntent(context))
+                    }
+                }
             }
         }
     }
@@ -760,6 +814,7 @@ private fun OnboardingPermissionRow(
         OnboardingPermissionKind.VIDEO -> MikaIcons.VideoLinear
         OnboardingPermissionKind.NOTIFICATIONS -> MikaIcons.NotificationBell
         OnboardingPermissionKind.BATTERY_OPTIMIZATION -> MikaIcons.Clock
+        OnboardingPermissionKind.ALL_FILES_ACCESS -> MikaIcons.Folder
     }
     val tagKey = item.kind.name.lowercase()
 

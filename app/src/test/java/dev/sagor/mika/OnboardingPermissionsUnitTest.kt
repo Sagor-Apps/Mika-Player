@@ -121,4 +121,48 @@ class OnboardingPermissionsUnitTest {
         assertEquals("2/4 granted", formatPermissionProgressLabel(2, 4))
         assertEquals("0/2 granted", formatPermissionProgressLabel(0, 2))
     }
+
+    @Test
+    fun onboardingItems_api30Plus_includesOptionalAllFilesAccessWithoutBlockingLaunch() {
+        val items = buildOnboardingPermissionItems(
+            isTiramisuOrAbove = true,
+            audioGranted = true,
+            videoGranted = true,
+            notificationsGranted = false,
+            batteryOptimizationExempt = false,
+            showAllFilesAccess = true,
+            allFilesAccessGranted = false
+        )
+
+        assertEquals(5, items.size)
+        val allFiles = items.last()
+        assertEquals(OnboardingPermissionKind.ALL_FILES_ACCESS, allFiles.kind)
+        assertFalse(allFiles.isRequired)
+        assertFalse(allFiles.isGranted)
+        assertFalse(allFiles.isPermanentlyDenied)
+
+        val progress = computeOnboardingProgress(items)
+        assertEquals(2, progress.requiredGranted)
+        assertEquals(2, progress.requiredTotal)
+        assertEquals(0, progress.optionalGranted)
+        assertEquals(3, progress.optionalTotal)
+        assertTrue(progress.allRequiredGranted)
+    }
+
+    @Test
+    fun onboardingItems_belowApi30_omitsAllFilesAccess() {
+        val items = buildOnboardingPermissionItems(
+            isTiramisuOrAbove = false,
+            audioGranted = true,
+            videoGranted = true,
+            notificationsGranted = true,
+            batteryOptimizationExempt = true,
+            showAllFilesAccess = false,
+            allFilesAccessGranted = false
+        )
+
+        assertEquals(3, items.size)
+        assertFalse(items.any { it.kind == OnboardingPermissionKind.ALL_FILES_ACCESS })
+    }
 }
+
