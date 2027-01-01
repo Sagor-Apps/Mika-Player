@@ -383,5 +383,9 @@ data class AppSettings(
     val userProfileBio: String = "Personal listening dashboard",
     val userProfileAvatarUri: String = "",
     // Trash maintenance
-    val autoPurgeTrash30Days: Boolean = false
+    val autoPurgeTrash30Days: Boolean = false,
+    // Video player letterbox/pillarbox blur background
+    val videoBlurBackgroundEnabled: Boolean = true,
+    // First-launch onboarding gate
+    val hasCompletedOnboarding: Boolean = false
 )

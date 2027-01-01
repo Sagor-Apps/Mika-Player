@@ -7,6 +7,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.Spring
@@ -105,6 +106,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
@@ -1012,10 +1014,22 @@ fun FullPlayerScreen(
                                     .graphicsLayer {
                                         val fullShift = size.width * 0.92f
                                         translationX = peekDirection * fullShift * (1f - dragFrac * 0.92f)
-                                        val s = 0.84f + 0.16f * dragFrac
+                                        val s = 0.70f + 0.30f * dragFrac
                                         scaleX = s
                                         scaleY = s
-                                        alpha = (dragFrac * 1.15f).coerceIn(0f, 0.96f)
+                                        alpha = (dragFrac * 1.1f).coerceIn(0f, 0.95f)
+                                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                                            val blurPx = ((1f - dragFrac) * 28f).coerceAtLeast(0f)
+                                            renderEffect = if (blurPx > 0.6f) {
+                                                android.graphics.RenderEffect.createBlurEffect(
+                                                    blurPx,
+                                                    blurPx,
+                                                    android.graphics.Shader.TileMode.CLAMP
+                                                ).asComposeRenderEffect()
+                                            } else {
+                                                null
+                                            }
+                                        }
                                     }
                                     .clip(RoundedCornerShape(artCorner))
                             ) {
@@ -1034,30 +1048,65 @@ fun FullPlayerScreen(
                             contentKey = { it.id },
                             transitionSpec = {
                                 val dir = if (swipeTransitionDirection > 0) 1 else -1
+                                // Incoming artwork enters smaller + blurred, then expands to full sharp size.
                                 val enterAnim = slideInHorizontally(
-                                    animationSpec = tween(durationMillis = 320, easing = FastOutSlowInEasing),
+                                    animationSpec = tween(durationMillis = 420, easing = FastOutSlowInEasing),
                                     initialOffsetX = { fullWidth ->
-                                        if (dir < 0) (fullWidth * 0.78f).toInt() else -(fullWidth * 0.78f).toInt()
+                                        if (dir < 0) (fullWidth * 0.68f).toInt() else -(fullWidth * 0.68f).toInt()
                                     }
-                                ) + fadeIn(animationSpec = tween(durationMillis = 240, easing = FastOutSlowInEasing)) +
+                                ) + fadeIn(animationSpec = tween(durationMillis = 360, easing = FastOutSlowInEasing)) +
                                     scaleIn(
-                                        initialScale = 0.76f,
-                                        animationSpec = tween(durationMillis = 320, easing = FastOutSlowInEasing)
+                                        initialScale = 0.68f,
+                                        animationSpec = tween(durationMillis = 420, easing = FastOutSlowInEasing)
                                     )
+                                // Outgoing artwork glides opposite direction while shrinking and fading out.
                                 val exitAnim = slideOutHorizontally(
-                                    animationSpec = tween(durationMillis = 290, easing = FastOutSlowInEasing),
+                                    animationSpec = tween(durationMillis = 340, easing = FastOutSlowInEasing),
                                     targetOffsetX = { fullWidth ->
-                                        if (dir < 0) -(fullWidth * 0.78f).toInt() else (fullWidth * 0.78f).toInt()
+                                        if (dir < 0) -(fullWidth * 0.72f).toInt() else (fullWidth * 0.72f).toInt()
                                     }
-                                ) + fadeOut(animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing)) +
+                                ) + fadeOut(animationSpec = tween(durationMillis = 240, easing = FastOutSlowInEasing)) +
                                     scaleOut(
-                                        targetScale = 0.74f,
-                                        animationSpec = tween(durationMillis = 290, easing = FastOutSlowInEasing)
+                                        targetScale = 0.66f,
+                                        animationSpec = tween(durationMillis = 340, easing = FastOutSlowInEasing)
                                     )
                                 (enterAnim togetherWith exitAnim) using SizeTransform(clip = false)
                             },
                             label = "full_player_artwork"
                         ) { activeSong ->
+                            val isIncoming = activeSong.id == song.id
+                            val blurAnim = remember(activeSong.id) { Animatable(if (isIncoming) 1f else 0f) }
+                            LaunchedEffect(activeSong.id, isIncoming) {
+                                if (isIncoming) {
+                                    blurAnim.snapTo(1f)
+                                    blurAnim.animateTo(
+                                        targetValue = 0f,
+                                        animationSpec = tween(durationMillis = 420, easing = FastOutSlowInEasing)
+                                    )
+                                } else {
+                                    blurAnim.animateTo(
+                                        targetValue = 0.35f,
+                                        animationSpec = tween(durationMillis = 260, easing = FastOutSlowInEasing)
+                                    )
+                                }
+                            }
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier.graphicsLayer {
+                                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                                        val blurPx = blurAnim.value * 36f
+                                        renderEffect = if (blurPx > 0.6f) {
+                                            android.graphics.RenderEffect.createBlurEffect(
+                                                blurPx,
+                                                blurPx,
+                                                android.graphics.Shader.TileMode.CLAMP
+                                            ).asComposeRenderEffect()
+                                        } else {
+                                            null
+                                        }
+                                    }
+                                }
+                            ) {
                             if (fpConfig.vinylTurntableArtwork && !activeSong.isVideoTrack()) {
                                 // Vinyl Turntable Artwork
                                 Box(
@@ -1521,6 +1570,7 @@ fun FullPlayerScreen(
                                         )
                                     }
                                 }
+                            }
                             }
                         }
                     }

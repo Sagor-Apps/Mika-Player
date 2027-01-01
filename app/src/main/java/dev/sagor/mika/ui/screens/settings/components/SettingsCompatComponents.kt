@@ -983,67 +983,160 @@ internal fun SimpleHueColorPickerDialog(
         FloatArray(3).also { AndroidColor.colorToHSV(initialColor.toArgb(), it) }
     }
     var hue by remember { mutableFloatStateOf(initialHsv[0].coerceIn(0f, 360f)) }
-    var sat by remember { mutableFloatStateOf(initialHsv[1].coerceIn(0.05f, 1f)) }
-    var value by remember { mutableFloatStateOf(initialHsv[2].coerceIn(0.25f, 1f)) }
+    var sat by remember { mutableFloatStateOf(initialHsv[1].coerceIn(0f, 1f)) }
+    var value by remember { mutableFloatStateOf(initialHsv[2].coerceIn(0.15f, 1f)) }
     val previewColor = Color.hsv(hue, sat, value)
     val hexString = remember(previewColor) {
         String.format(Locale.US, "#%06X", previewColor.toArgb() and 0xFFFFFF)
     }
     var hexInput by remember(hexString) { mutableStateOf(hexString) }
+    val onPreviewColor = if (previewColor.luminance() > 0.52f) Color(0xFF14171F) else Color.White
     val quickPresets = remember {
         listOf(
             Color(0xFF1E88FF), Color(0xFF00BCD4), Color(0xFF6366F1),
-            Color(0xFF8B5CF6), Color(0xFFF43F5E), Color(0xFFF59E0B), Color(0xFF10B981)
+            Color(0xFF8B5CF6), Color(0xFFEC4899), Color(0xFFF43F5E),
+            Color(0xFFF59E0B), Color(0xFF10B981)
         )
     }
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(title, fontWeight = FontWeight.Bold) },
+        shape = RoundedCornerShape(24.dp),
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        title = {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(title, fontWeight = FontWeight.ExtraBold)
+                Text(
+                    text = "Saved permanently until you change color mode",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    verticalAlignment = Alignment.CenterVertically
+            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                // Live preview banner
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = previewColor,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.28f)),
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    Box(
+                    Row(
                         modifier = Modifier
-                            .size(48.dp)
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(previewColor)
-                            .border(1.5.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(12.dp))
-                    )
-                    OutlinedTextField(
-                        value = hexInput,
-                        onValueChange = { raw ->
-                            hexInput = raw
-                            val clean = raw.trim().removePrefix("#")
-                            if (clean.length == 6) {
-                                runCatching { AndroidColor.parseColor("#$clean") }.getOrNull()?.let { parsed ->
-                                    val hsv = FloatArray(3)
-                                    AndroidColor.colorToHSV(parsed, hsv)
-                                    hue = hsv[0]
-                                    sat = hsv[1].coerceIn(0.05f, 1f)
-                                    value = hsv[2].coerceIn(0.25f, 1f)
-                                }
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 14.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                text = hexString,
+                                style = MaterialTheme.typography.titleMedium.copy(
+                                    fontWeight = FontWeight.ExtraBold,
+                                    fontFeatureSettings = "tnum"
+                                ),
+                                color = onPreviewColor
+                            )
+                            Text(
+                                text = if (previewColor.luminance() > 0.35f) "Dark ink contrast OK" else "Light ink contrast OK",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = onPreviewColor.copy(alpha = 0.82f)
+                            )
+                        }
+                        Surface(
+                            shape = CircleShape,
+                            color = onPreviewColor.copy(alpha = 0.16f)
+                        ) {
+                            Text(
+                                text = "Preview",
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                color = onPreviewColor,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                            )
+                        }
+                    }
+                }
+
+                // 2D Saturation / Brightness canvas
+                val pureHueColor = Color.hsv(hue, 1f, 1f)
+                androidx.compose.foundation.Canvas(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(148.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f), RoundedCornerShape(14.dp))
+                        .pointerInput(Unit) {
+                            detectTapGestures { offset ->
+                                sat = (offset.x / size.width.toFloat()).coerceIn(0f, 1f)
+                                value = (1f - offset.y / size.height.toFloat()).coerceIn(0.15f, 1f)
                             }
-                        },
-                        label = { Text("Hex Color") },
-                        singleLine = true,
-                        modifier = Modifier.weight(1f)
+                        }
+                        .pointerInput(Unit) {
+                            detectDragGestures { change, _ ->
+                                change.consume()
+                                sat = (change.position.x / size.width.toFloat()).coerceIn(0f, 1f)
+                                value = (1f - change.position.y / size.height.toFloat()).coerceIn(0.15f, 1f)
+                            }
+                        }
+                ) {
+                    drawRect(brush = Brush.horizontalGradient(listOf(Color.White, pureHueColor)))
+                    drawRect(brush = Brush.verticalGradient(listOf(Color.Transparent, Color.Black)))
+                    val cx = sat * size.width
+                    val cy = ((1f - value) / 0.85f).coerceIn(0f, 1f) * size.height
+                    drawCircle(
+                        color = Color.White,
+                        radius = 9.dp.toPx(),
+                        center = Offset(cx, cy),
+                        style = Stroke(width = 2.5.dp.toPx())
+                    )
+                    drawCircle(
+                        color = previewColor,
+                        radius = 6.5.dp.toPx(),
+                        center = Offset(cx, cy)
                     )
                 }
+
                 HueSpectrumBar(hue = hue, onHueChange = { hue = it })
+
+                OutlinedTextField(
+                    value = hexInput,
+                    onValueChange = { raw ->
+                        hexInput = raw
+                        val clean = raw.trim().removePrefix("#")
+                        if (clean.length == 6) {
+                            runCatching { AndroidColor.parseColor("#$clean") }.getOrNull()?.let { parsed ->
+                                val hsv = FloatArray(3)
+                                AndroidColor.colorToHSV(parsed, hsv)
+                                hue = hsv[0]
+                                sat = hsv[1].coerceIn(0f, 1f)
+                                value = hsv[2].coerceIn(0.15f, 1f)
+                            }
+                        }
+                    },
+                    label = { Text("Hex Code") },
+                    singleLine = true,
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.fillMaxWidth()
+                )
+
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     quickPresets.forEach { swatch ->
+                        val isMatch = (swatch.toArgb() and 0xFFFFFF) == (previewColor.toArgb() and 0xFFFFFF)
                         Box(
                             modifier = Modifier
-                                .size(26.dp)
+                                .size(30.dp)
+                                .clip(CircleShape)
+                                .border(
+                                    width = if (isMatch) 2.dp else 1.dp,
+                                    color = if (isMatch) MaterialTheme.colorScheme.onSurface else Color.Transparent,
+                                    shape = CircleShape
+                                )
+                                .padding(2.dp)
                                 .clip(CircleShape)
                                 .background(swatch)
                                 .clickable {
@@ -1051,25 +1144,27 @@ internal fun SimpleHueColorPickerDialog(
                                     AndroidColor.colorToHSV(swatch.toArgb(), hsv)
                                     hue = hsv[0]
                                     sat = hsv[1]
-                                    value = hsv[2]
+                                    value = hsv[2].coerceIn(0.15f, 1f)
                                 }
                         )
                     }
                 }
-                val contrastText = if (previewColor.luminance() > 0.35f) "Dark text contrast OK" else "Light text contrast OK"
-                Text(
-                    text = contrastText,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
             }
         },
         confirmButton = {
-            TextButton(onClick = {
-                onSelectArgb(previewColor.toArgb().toLong() and 0xFFFFFFFFL)
-                onDismiss()
-            }) { Text("Apply", fontWeight = FontWeight.Bold) }
+            Button(
+                onClick = {
+                    onSelectArgb(previewColor.toArgb().toLong() and 0xFFFFFFFFL)
+                    onDismiss()
+                },
+                shape = RoundedCornerShape(50)
+            ) {
+                Text("Apply Color", fontWeight = FontWeight.Bold)
+            }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Cancel") }
+        }
     )
 }
+

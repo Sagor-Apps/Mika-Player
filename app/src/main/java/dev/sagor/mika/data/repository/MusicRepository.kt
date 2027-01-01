@@ -577,22 +577,10 @@ class MusicRepository(
         }
 
         if (deletedIds.isNotEmpty() || changedOrNew.isNotEmpty()) {
-            deletedIds.forEach { delId ->
-                existingById[delId]?.let { rec ->
-                    if (rec.mimeType.startsWith("video/", ignoreCase = true)) {
-                        VideoScanner.invalidateThumbnail(context, rec.contentUri)
-                    }
-                    PerTrackArtworkCache.deleteTrackArtwork(
-                        context = context,
-                        trackKey = rec.trackKey,
-                        filePath = rec.filePath,
-                        contentUri = rec.contentUri,
-                        songId = rec.id
-                    )
-                }
-            }
             if (deletedIds.isNotEmpty()) {
-                ArtworkManager.invalidateArtworkCaches(context, deletedIds)
+                val deletedEntities = deletedIds.mapNotNull { existingById[it] }
+                purgeSongEntitiesArtifacts(deletedEntities)
+                dao.deleteTagOverrides(deletedIds)
             }
             changedOrNew.forEach { entity ->
                 val old = existingById[entity.id]
@@ -609,15 +597,10 @@ class MusicRepository(
                         contentUri = old.contentUri,
                         songId = old.id
                     )
+                    WaveformExtractor.removeSongWaveform(context, old.id)
                 }
             }
             dao.syncLibrary(deletedIds = deletedIds, upsertedSongs = changedOrNew)
-            if (deletedIds.isNotEmpty()) {
-                deletedIds.chunked(500).forEach { chunk ->
-                    dao.deleteSongStatsByIds(chunk)
-                    dao.deleteSongTextFtsByIds(chunk)
-                }
-            }
             if (changedOrNew.isNotEmpty()) {
                 syncDerivedSongStats(changedOrNew)
             }
@@ -2784,9 +2767,10 @@ class MusicRepository(
                 }
             }
         }
-        dao.deleteSongsPermanently(songs.map { it.id })
-        dao.deleteTagOverrides(songs.map { it.id })
-        ArtworkManager.invalidateArtworkCaches(context, songs.map { it.id })
+        val ids = songs.map { it.id }
+        dao.deleteSongsPermanently(ids)
+        dao.deleteTagOverrides(ids)
+        ArtworkManager.invalidateArtworkCaches(context, ids)
         songs.forEach { song ->
             if (song.mimeType.startsWith("video/", ignoreCase = true)) {
                 VideoScanner.invalidateThumbnail(context, song.contentUri)
@@ -2798,6 +2782,48 @@ class MusicRepository(
                 contentUri = song.contentUri,
                 songId = song.id
             )
+            WaveformExtractor.removeSongWaveform(context, song.id)
+        }
+    }
+
+    private suspend fun purgeSongEntitiesArtifacts(entities: List<SongEntity>) {
+        if (entities.isEmpty()) return
+        val ids = entities.map { it.id }
+        ArtworkManager.invalidateArtworkCaches(context, ids)
+        entities.forEach { rec ->
+            if (rec.mimeType.startsWith("video/", ignoreCase = true)) {
+                VideoScanner.invalidateThumbnail(context, rec.contentUri)
+            }
+            PerTrackArtworkCache.deleteTrackArtwork(
+                context = context,
+                trackKey = rec.trackKey,
+                filePath = rec.filePath,
+                contentUri = rec.contentUri,
+                songId = rec.id
+            )
+            WaveformExtractor.removeSongWaveform(context, rec.id)
+        }
+    }
+
+    suspend fun purgeExcludedFolderSongs(excludedFolders: Set<String>) = withContext(Dispatchers.IO) {
+        if (excludedFolders.isEmpty()) return@withContext
+        val normalizedExcluded = excludedFolders
+            .map { it.trim().replace('\\', '/').trimEnd('/').lowercase() }
+            .filter { it.isNotEmpty() }
+        if (normalizedExcluded.isEmpty()) return@withContext
+        val allSongs = dao.getAllSongsOnce()
+        val matching = allSongs.filter { song ->
+            val fp = song.folderPath.trim().replace('\\', '/').trimEnd('/').lowercase()
+            val fullPath = song.filePath.trim().replace('\\', '/').lowercase()
+            normalizedExcluded.any { exc ->
+                fp == exc || fp.startsWith("$exc/") || fullPath.startsWith("$exc/")
+            }
+        }
+        if (matching.isNotEmpty()) {
+            val ids = matching.map { it.id }
+            purgeSongEntitiesArtifacts(matching)
+            dao.deleteSongsPermanently(ids)
+            dao.deleteTagOverrides(ids)
         }
     }
 

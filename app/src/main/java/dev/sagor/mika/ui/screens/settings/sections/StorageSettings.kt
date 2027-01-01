@@ -701,38 +701,40 @@ private fun StorageRootFolderCard(
                 )
             }
         }
-        Spacer(Modifier.height(4.dp))
-        Button(
-            onClick = {
-                if (hasAccess) {
-                    syncAndMigrateRootFolder()
-                } else {
-                    showRationale = true
-                }
-            },
-            enabled = !isMigrating,
-            shape = RoundedCornerShape(12.dp),
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = 48.dp)
-                .testTag("storage_root_folder_action_button")
-        ) {
-            if (isMigrating) {
-                CircularProgressIndicator(
-                    strokeWidth = 2.dp,
-                    modifier = Modifier.size(18.dp)
-                )
-                Spacer(Modifier.width(8.dp))
-                Text(text = "Migrating Files…", fontWeight = FontWeight.Bold)
+        Text(
+            text = if (hasAccess) {
+                if (folderExists) "${AppStorageManager.APP_ROOT_DISPLAY_PATH} · Backups, Lyrics, Backgrounds & Artworks are accessible in file managers."
+                else "Preparing ${AppStorageManager.APP_ROOT_DISPLAY_PATH}…"
             } else {
-                Text(
-                    text = when {
-                        !hasAccess -> "Grant All Files Access"
-                        folderExists -> "Verify Root Folder"
-                        else -> "Create Root Folder"
-                    },
-                    fontWeight = FontWeight.Bold
-                )
+                "Optional: only needed if you want backups, lyrics & backgrounds visible outside Mika at ${AppStorageManager.APP_ROOT_DISPLAY_PATH}."
+            },
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        if (!hasAccess) {
+            Spacer(Modifier.height(4.dp))
+            Button(
+                onClick = { showRationale = true },
+                enabled = !isMigrating,
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp)
+                    .testTag("storage_root_folder_action_button")
+            ) {
+                if (isMigrating) {
+                    CircularProgressIndicator(
+                        strokeWidth = 2.dp,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(text = "Migrating Files…", fontWeight = FontWeight.Bold)
+                } else {
+                    Text(
+                        text = "Grant All Files Access",
+                        fontWeight = FontWeight.Bold
+                    )
+                }
             }
         }
     }

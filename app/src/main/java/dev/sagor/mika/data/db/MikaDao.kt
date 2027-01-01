@@ -148,7 +148,7 @@ interface MikaDao {
     @Transaction
     suspend fun syncLibrary(deletedIds: List<Long>, upsertedSongs: List<SongEntity>) {
         if (deletedIds.isNotEmpty()) {
-            deletedIds.chunked(500).forEach { deleteSongsByIds(it) }
+            deleteSongsPermanently(deletedIds)
         }
         if (upsertedSongs.isNotEmpty()) {
             upsertedSongs.chunked(500).forEach { upsertSongs(it) }

@@ -129,16 +129,25 @@ fun MikaVolumeOverlay(
         animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
         label = "volume_active_color"
     )
+    // Two-stage visual math:
+    // Stage 1 (0..100%): bar fills 0f..1f in accent color.
+    // Stage 2 (101..200%): bar resets from bottom and fills 0f..1f in boost orange gradient.
     var isDragging by remember { androidx.compose.runtime.mutableStateOf(false) }
-    var dragFraction by remember { mutableFloatStateOf(MikaVolumeBoostMath.volumePctToTrackFraction(clamped)) }
-    val targetFraction = MikaVolumeBoostMath.volumePctToTrackFraction(clamped)
-    val animatedFill by animateFloatAsState(
-        targetValue = targetFraction,
+    var dragPct by remember { mutableIntStateOf(clamped) }
+    val displayPct = if (isDragging) dragPct else clamped
+    val stageIsBoost = displayPct > 100
+    val targetStageFill = if (stageIsBoost) {
+        ((displayPct - 100) / 100f).coerceIn(0f, 1f)
+    } else {
+        (displayPct / 100f).coerceIn(0f, 1f)
+    }
+    val animatedStageFill by animateFloatAsState(
+        targetValue = targetStageFill,
         animationSpec = spring(stiffness = Spring.StiffnessMediumLow, dampingRatio = 0.85f),
-        label = "volume_fill_fraction"
+        label = "volume_stage_fill"
     )
-    val displayFraction = if (isDragging) dragFraction else animatedFill
-    val displayPct = if (isDragging) MikaVolumeBoostMath.touchFractionToVolumePct(dragFraction) else clamped
+    val displayFill = if (isDragging) targetStageFill else animatedStageFill
+
     val haptics = LocalHapticFeedback.current
     var lastNonZeroVolume by remember { mutableIntStateOf(if (clamped > 0) clamped else 60) }
     var lastHapticMilestone by remember { mutableIntStateOf(-1) }
@@ -170,7 +179,7 @@ fun MikaVolumeOverlay(
             tonalElevation = 10.dp,
             shadowElevation = 14.dp,
             modifier = Modifier
-                .width(70.dp)
+                .width(72.dp)
                 .testTag("mika_volume_overlay")
         ) {
             Column(
@@ -197,6 +206,7 @@ fun MikaVolumeOverlay(
                     )
                 }
 
+                // Clear stage indicator badge so user knows whether 0-100 or 100-200 boost stage is active
                 AnimatedVisibility(
                     visible = displayPct > 100,
                     enter = fadeIn() + expandVertically(),
@@ -209,20 +219,21 @@ fun MikaVolumeOverlay(
                     ) {
                         val boostDb = MikaVolumeBoostMath.volumePctToBoostPreAmpDb(displayPct)
                         Text(
-                            text = "+${boostDb.roundToInt()}dB",
+                            text = "BOOST +${boostDb.roundToInt()}dB",
                             style = MaterialTheme.typography.labelSmall.copy(
-                                fontSize = 9.sp,
+                                fontSize = 8.sp,
                                 fontWeight = FontWeight.ExtraBold,
-                                letterSpacing = 0.3.sp,
+                                letterSpacing = 0.2.sp,
                                 fontFeatureSettings = "tnum"
                             ),
                             color = boostColor,
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                            maxLines = 1,
+                            modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp)
                         )
                     }
                 }
 
-                // Single continuous linear vertical slider track (0% bottom, 100% midpoint, 200% top)
+                // Two-stage vertical slider track (1:1 linear drag response without jumps or middle divider)
                 var trackHeightPx by remember { mutableFloatStateOf(1f) }
                 val latestOnChange by rememberUpdatedState(onVolumePctChange)
                 val latestOnInteract by rememberUpdatedState(onInteract)
@@ -233,28 +244,45 @@ fun MikaVolumeOverlay(
                 val density = androidx.compose.ui.platform.LocalDensity.current
                 val halfThumbPx = with(density) { (thumbSizeDp / 2f).toPx() }
 
-                fun updateFromY(y: Float) {
+                // Latch drag starting value so vertical drag delta moves smoothly and never jumps
+                val latestClamped by rememberUpdatedState(clamped)
+                var dragAccumStartPct by remember { mutableIntStateOf(clamped) }
+                var dragStartY by remember { mutableFloatStateOf(0f) }
+
+                fun updateFromTapY(y: Float) {
                     val usablePx = (trackHeightPx - halfThumbPx * 2f).coerceAtLeast(1f)
-                    val rawFrac = 1f - ((y - halfThumbPx) / usablePx).coerceIn(0f, 1f)
-                    val newPct = MikaVolumeBoostMath.touchFractionToVolumePct(rawFrac)
-                    val snappedFrac = MikaVolumeBoostMath.volumePctToTrackFraction(newPct)
-                    dragFraction = snappedFrac
-                    val milestone = when (newPct) {
-                        0 -> 0
-                        in 99..101 -> 100
-                        200 -> 200
-                        else -> -1
+                    val frac = 1f - ((y - halfThumbPx) / usablePx).coerceIn(0f, 1f)
+                    val newPct = if (latestClamped > 100) {
+                        (100 + (frac * 100f).roundToInt()).coerceIn(100, 200)
+                    } else {
+                        (frac * 100f).roundToInt().coerceIn(0, 100)
                     }
-                    if (milestone != -1 && milestone != lastHapticMilestone) {
-                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                    }
-                    lastHapticMilestone = milestone
+                    dragPct = newPct
                     latestOnInteract()
                     latestOnChange(newPct)
                 }
 
-                val baseFillFraction = displayFraction.coerceIn(0f, 0.5f) * 2f
-                val boostFillFraction = ((displayFraction - 0.5f).coerceIn(0f, 0.5f)) * 2f
+                fun updateFromDragDelta(currentY: Float) {
+                    val usablePx = (trackHeightPx - halfThumbPx * 2f).coerceAtLeast(1f)
+                    // Moving finger up by one full track height increases volume by 100% (one full stage)
+                    val deltaFrac = (dragStartY - currentY) / usablePx
+                    val newPct = (dragAccumStartPct + (deltaFrac * 100f).roundToInt()).coerceIn(0, 200)
+                    if (newPct != dragPct) {
+                        dragPct = newPct
+                        val milestone = when (newPct) {
+                            0 -> 0
+                            100 -> 100
+                            200 -> 200
+                            else -> -1
+                        }
+                        if (milestone != -1 && milestone != lastHapticMilestone) {
+                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        }
+                        lastHapticMilestone = milestone
+                        latestOnInteract()
+                        latestOnChange(newPct)
+                    }
+                }
 
                 Box(
                     modifier = Modifier
@@ -264,20 +292,23 @@ fun MikaVolumeOverlay(
                         .pointerInput(Unit) {
                             detectTapGestures { offset ->
                                 isDragging = false
-                                updateFromY(offset.y)
+                                updateFromTapY(offset.y)
                             }
                         }
                         .pointerInput(Unit) {
                             detectVerticalDragGestures(
                                 onDragStart = { start ->
                                     isDragging = true
-                                    updateFromY(start.y)
+                                    dragAccumStartPct = latestClamped
+                                    dragStartY = start.y
+                                    dragPct = latestClamped
+                                    latestOnInteract()
                                 },
                                 onDragEnd = { isDragging = false },
                                 onDragCancel = { isDragging = false },
                                 onVerticalDrag = { change, _ ->
                                     change.consume()
-                                    updateFromY(change.position.y)
+                                    updateFromDragDelta(change.position.y)
                                 }
                             )
                         }
@@ -290,50 +321,27 @@ fun MikaVolumeOverlay(
                             .width(12.dp)
                             .fillMaxHeight()
                             .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f))
+                            .background(
+                                if (stageIsBoost) boostColor.copy(alpha = 0.16f)
+                                else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)
+                            )
                     )
-                    // Lower half: 0%..100% fills bottom half smoothly in accent gradient
+                    // Single active-stage fill (Stage 1: 0..100% accent; Stage 2: 100..200% boost orange)
                     Box(
                         modifier = Modifier
                             .width(12.dp)
-                            .fillMaxHeight((baseFillFraction * 0.5f).coerceIn(0f, 0.5f))
-                            .clip(RoundedCornerShape(bottomStart = 6.dp, bottomEnd = 6.dp, topStart = if (boostFillFraction > 0.01f) 0.dp else 6.dp, topEnd = if (boostFillFraction > 0.01f) 0.dp else 6.dp))
-                            .background(
-                                Brush.verticalGradient(
-                                    listOf(accent, accent.copy(alpha = 0.72f))
-                                )
-                            )
-                    )
-                    // Upper half: 100%..200% continues upward from midpoint in boost gradient
-                    if (boostFillFraction > 0.005f) {
-                        Box(
-                            modifier = Modifier
-                                .align(Alignment.BottomCenter)
-                                .padding(bottom = trackVisualHeightDp / 2f)
-                                .width(12.dp)
-                                .fillMaxHeight((boostFillFraction * 0.5f).coerceIn(0f, 0.5f))
-                                .clip(RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp))
-                                .background(
-                                    Brush.verticalGradient(
-                                        listOf(boostColor, Color(0xFFFFB020))
-                                    )
-                                )
-                        )
-                    }
-                    // Subtle 100% midpoint marker divider
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.Center)
-                            .width(24.dp)
-                            .height(2.dp)
+                            .fillMaxHeight(displayFill.coerceIn(0f, 1f))
                             .clip(CircleShape)
                             .background(
-                                if (displayPct >= 100) Color.White.copy(alpha = 0.85f)
-                                else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.30f)
+                                if (stageIsBoost) {
+                                    Brush.verticalGradient(listOf(boostColor, Color(0xFFFFB020)))
+                                } else {
+                                    Brush.verticalGradient(listOf(accent, accent.copy(alpha = 0.72f)))
+                                }
                             )
                     )
-                    // Thumb dot aligned 1:1 with the linear 0..200% value
-                    val thumbBottomPadding = (displayFraction.coerceIn(0f, 1f) * usableTravelDp).dp
+                    // Thumb dot aligned 1:1 with active stage fill
+                    val thumbBottomPadding = (displayFill.coerceIn(0f, 1f) * usableTravelDp).dp
                     Box(
                         modifier = Modifier
                             .align(Alignment.BottomCenter)

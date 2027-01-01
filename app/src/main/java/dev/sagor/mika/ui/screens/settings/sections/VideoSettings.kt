@@ -71,7 +71,8 @@ internal fun LazyListScope.settingsVideoCategoryItems(
     onSetVideoLeftSwipeBrightness: (Boolean) -> Unit = {},
     onSetEnablePipOnMinimize: (Boolean) -> Unit = {},
     onTogglePipContentMode: (PipContentMode) -> Unit = {},
-    onSetVideoOrientationMode: (VideoOrientationMode) -> Unit = {}
+    onSetVideoOrientationMode: (VideoOrientationMode) -> Unit = {},
+    onSetVideoBlurBackground: (Boolean) -> Unit = {}
 ) {
     item {
         SettingsSectionCard(
@@ -120,6 +121,16 @@ internal fun LazyListScope.settingsVideoCategoryItems(
                     checked = settings.videoGridView,
                     onCheckedChange = onSetVideoGridView,
                     modifier = Modifier.testTag("video_grid_view_switch")
+                )
+            }
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
+            SettingsHighlightableRow(highlighted = activeHighlightKey == "video_blur_background") {
+                SettingsSwitchRowWithSubtitle(
+                    title = "Blurred Aspect Ratio Background",
+                    subtitle = "Fill empty letterbox or pillarbox bars with a softly blurred video frame",
+                    checked = settings.videoBlurBackgroundEnabled,
+                    onCheckedChange = onSetVideoBlurBackground,
+                    modifier = Modifier.testTag("video_blur_background_switch")
                 )
             }
         }

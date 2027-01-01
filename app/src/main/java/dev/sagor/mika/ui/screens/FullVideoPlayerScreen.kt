@@ -34,6 +34,7 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
@@ -51,6 +52,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -59,7 +61,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -90,18 +94,22 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.BlurredEdgeTreatment
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -111,6 +119,7 @@ import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerId
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalConfiguration
@@ -135,9 +144,11 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.text.Cue
 import com.example.R
+import dev.sagor.mika.media.VideoScanner
 import dev.sagor.mika.model.RepeatMode
 import dev.sagor.mika.model.ResumedVideoBanner
 import dev.sagor.mika.model.Song
+import dev.sagor.mika.model.VideoItem
 import dev.sagor.mika.model.VideoOrientationMode
 import dev.sagor.mika.model.VideoPlaybackUiState
 import dev.sagor.mika.model.VideoPositionState
@@ -149,6 +160,7 @@ import dev.sagor.mika.ui.components.MikaDropdownMenu
 import dev.sagor.mika.ui.components.MikaDropdownMenuItem
 import dev.sagor.mika.ui.components.MikaSleekSlider
 import dev.sagor.mika.ui.components.MikaTooltipIconButton
+import dev.sagor.mika.ui.components.TrackArtwork
 import dev.sagor.mika.ui.icons.MikaIcons
 import dev.sagor.mika.ui.theme.LocalMikaColors
 import dev.sagor.mika.util.Formatters
@@ -430,6 +442,7 @@ fun FullVideoPlayerScreen(
     onAttachTextureView: ((TextureView) -> Unit)? = null,
     onDetachTextureView: ((TextureView) -> Unit)? = null,
     systemHideStatusBar: Boolean = false,
+    blurBackgroundOnLetterbox: Boolean = true,
     modifier: Modifier = Modifier
 ) {
     val video = videoState.currentVideo ?: return
@@ -942,6 +955,44 @@ fun FullVideoPlayerScreen(
             val wDp = with(density) { targetW.toDp() }
             val hDp = with(density) { targetH.toDp() }
 
+            // Blurred ambient background fills letterbox / pillarbox bars when enabled.
+            val hasLetterboxBars = effectiveResizeMode == VideoResizeMode.FIT &&
+                abs(containerRatio - safeRatio) > 0.04f
+            if (blurBackgroundOnLetterbox && hasLetterboxBars && !isInPipMode) {
+                val bgThumb by produceState<ImageBitmap?>(
+                    initialValue = null,
+                    key1 = video.id,
+                    key2 = video.contentUri
+                ) {
+                    value = VideoScanner.getOrLoadThumbnail(context, video)
+                }
+                bgThumb?.let { bmp ->
+                    Image(
+                        bitmap = bmp,
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .blur(radius = 30.dp, edgeTreatment = BlurredEdgeTreatment.Rectangle)
+                    )
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(Color.Black.copy(alpha = 0.42f))
+                    )
+                }
+            }
+
+            // Gesture Zones:
+            // - Top guard strip (statusBarTop + 32.dp): reserved for OS notification shade pull-down (no player swipe).
+            // - Left half vertical drag: screen brightness control.
+            // - Right half vertical drag: volume + boost control.
+            // - Horizontal drag: timeline seek preview.
+            // - 2+ finger pinch/drag: zoom & pan inside video bounds.
+            val statusBarTopPx = WindowInsets.statusBars.getTop(density).toFloat()
+            val topGestureGuardPx = statusBarTopPx + with(density) { 32.dp.toPx() }
+            val latestTopGuardPx by rememberUpdatedState(topGestureGuardPx)
+
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -953,6 +1004,10 @@ fun FullVideoPlayerScreen(
 
                         awaitEachGesture {
                             val down = awaitFirstDown(requireUnconsumed = false)
+                            // Guard the top edge so pulling down the OS status bar never triggers volume/brightness drag.
+                            if (down.position.y <= latestTopGuardPx) {
+                                return@awaitEachGesture
+                            }
                             bumpInteraction()
                             isGestureActive = true
                             rememberedSingleTapJob.value?.cancel()
@@ -1373,7 +1428,7 @@ fun FullVideoPlayerScreen(
                                 onLogSurfaceCount?.invoke("AndroidView:TextureView:onRelease")
                             },
                             modifier = Modifier
-                                .size(width = wDp, height = hDp)
+                                .requiredSize(width = wDp, height = hDp)
                                 .onGloballyPositioned { coords ->
                                     if (!isInPipMode) {
                                         val bounds = coords.boundsInWindow()
@@ -1431,7 +1486,7 @@ fun FullVideoPlayerScreen(
                                 onLogSurfaceCount?.invoke("AndroidView:onRelease")
                             },
                             modifier = Modifier
-                                .size(width = wDp, height = hDp)
+                                .requiredSize(width = wDp, height = hDp)
                                 .onGloballyPositioned { coords ->
                                     if (!isInPipMode) {
                                         val bounds = coords.boundsInWindow()
@@ -1887,16 +1942,22 @@ fun FullVideoPlayerScreen(
                         .padding(horizontal = 12.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    VideoOverlayCircleButton(
-                        icon = MikaIcons.ArrowDown,
-                        contentDescription = "Minimize video",
-                        active = false,
-                        accent = accent,
-                        size = 38.dp,
-                        iconSize = 18.dp,
-                        onClick = { exitVideoPlayer() },
-                        modifier = Modifier.testTag("video_minimize_button")
-                    )
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = Color.Black.copy(alpha = 0.36f)
+                    ) {
+                        VideoOverlayCircleButton(
+                            icon = MikaIcons.ArrowDown,
+                            contentDescription = "Minimize video",
+                            active = false,
+                            accent = accent,
+                            size = 38.dp,
+                            iconSize = 18.dp,
+                            borderless = true,
+                            onClick = { exitVideoPlayer() },
+                            modifier = Modifier.testTag("video_minimize_button")
+                        )
+                    }
 
                     Column(
                         modifier = Modifier
@@ -1920,40 +1981,46 @@ fun FullVideoPlayerScreen(
                         }
                     }
 
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(2.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = Color.Black.copy(alpha = 0.36f)
                     ) {
-                        // Right action 1: Queue button (opens side panel showing shared queue)
-                        VideoOverlayCircleButton(
-                            icon = MikaIcons.Queue,
-                            contentDescription = "Playing Queue",
-                            active = showQueuePanel,
-                            accent = accent,
-                            size = 38.dp,
-                            iconSize = 18.dp,
-                            onClick = {
-                                bumpInteraction()
-                                showQueuePanel = !showQueuePanel
-                            },
-                            modifier = Modifier.testTag("video_queue_button")
-                        )
-
-                        // Right action 2: More (⋮) overflow menu
-                        Box {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.padding(horizontal = 2.dp)
+                        ) {
+                            // Right action 1: Queue button (opens side panel showing shared queue)
                             VideoOverlayCircleButton(
-                                icon = MikaIcons.MoreVert,
-                                contentDescription = "More options",
-                                active = showMoreMenu,
+                                icon = MikaIcons.Queue,
+                                contentDescription = "Playing Queue",
+                                active = showQueuePanel,
                                 accent = accent,
                                 size = 38.dp,
                                 iconSize = 18.dp,
+                                borderless = true,
                                 onClick = {
                                     bumpInteraction()
-                                    showMoreMenu = true
+                                    showQueuePanel = !showQueuePanel
                                 },
-                                modifier = Modifier.testTag("video_more_button")
+                                modifier = Modifier.testTag("video_queue_button")
                             )
+
+                            // Right action 2: More (⋮) overflow menu
+                            Box {
+                                VideoOverlayCircleButton(
+                                    icon = MikaIcons.MoreVert,
+                                    contentDescription = "More options",
+                                    active = showMoreMenu,
+                                    accent = accent,
+                                    size = 38.dp,
+                                    iconSize = 18.dp,
+                                    borderless = true,
+                                    onClick = {
+                                        bumpInteraction()
+                                        showMoreMenu = true
+                                    },
+                                    modifier = Modifier.testTag("video_more_button")
+                                )
 
                         MikaDropdownMenu(
                             expanded = showMoreMenu,
@@ -2271,6 +2338,7 @@ fun FullVideoPlayerScreen(
                     }
                 }
                 }
+                }
 
                 // Center Playback Transport Controls (Previous, Play/Pause, Next)
                 Row(
@@ -2375,86 +2443,152 @@ fun FullVideoPlayerScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        if (userZoomScale > 1.05f) {
+                        // Bottom-left borderless chip: Lock & Mute (plus Zoom Reset pill when zoomed)
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
                             Surface(
-                                onClick = {
-                                    bumpInteraction()
-                                    userZoomScale = 1f
-                                    userPanOffsetX = 0f
-                                    userPanOffsetY = 0f
-                                },
                                 shape = RoundedCornerShape(50),
-                                color = accent.copy(alpha = 0.85f),
-                                modifier = Modifier.testTag("video_zoom_reset_pill")
+                                color = Color.Black.copy(alpha = 0.36f),
+                                modifier = Modifier.testTag("video_dock_left_chip")
                             ) {
-                                Text(
-                                    text = String.format(Locale.US, "%.1fx • Reset", userZoomScale),
-                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                    color = Color.White,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                                )
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier.padding(horizontal = 2.dp)
+                                ) {
+                                    VideoDockQuickActionButton(
+                                        icon = if (videoState.isControlsLocked) MikaIcons.Lock else MikaIcons.Unlock,
+                                        contentDescription = if (videoState.isControlsLocked) "Unlock controls" else "Lock controls",
+                                        active = videoState.isControlsLocked,
+                                        accent = accent,
+                                        borderless = true,
+                                        onClick = {
+                                            bumpInteraction()
+                                            onToggleLock()
+                                        },
+                                        modifier = Modifier.testTag("video_dock_lock_button")
+                                    )
+                                    VideoDockQuickActionButton(
+                                        icon = if (videoState.isMuted) MikaIcons.VolumeMute else MikaIcons.VolumeHigh,
+                                        contentDescription = if (videoState.isMuted) "Unmute audio" else "Mute audio",
+                                        active = videoState.isMuted,
+                                        accent = accent,
+                                        borderless = true,
+                                        onClick = {
+                                            bumpInteraction()
+                                            onToggleMute()
+                                        },
+                                        modifier = Modifier.testTag("video_dock_mute_button")
+                                    )
+                                }
                             }
-                        } else {
-                            Spacer(Modifier.width(1.dp))
+                            if (userZoomScale > 1.05f) {
+                                Surface(
+                                    onClick = {
+                                        bumpInteraction()
+                                        userZoomScale = 1f
+                                        userPanOffsetX = 0f
+                                        userPanOffsetY = 0f
+                                    },
+                                    shape = RoundedCornerShape(50),
+                                    color = accent.copy(alpha = 0.85f),
+                                    modifier = Modifier.testTag("video_zoom_reset_pill")
+                                ) {
+                                    Text(
+                                        text = String.format(Locale.US, "%.1fx • Reset", userZoomScale),
+                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                        color = Color.White,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                    )
+                                }
+                            }
                         }
 
-                        Row(
-                            modifier = Modifier.testTag("video_dock_quick_actions"),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            verticalAlignment = Alignment.CenterVertically
+                        // Bottom-right borderless chip: Rotate, Sound Control, Repeat, Aspect Ratio / Zoom
+                        Surface(
+                            shape = RoundedCornerShape(50),
+                            color = Color.Black.copy(alpha = 0.36f),
+                            modifier = Modifier.testTag("video_dock_quick_actions")
                         ) {
-                            VideoDockQuickActionButton(
-                                icon = MikaIcons.RotateScreen,
-                                contentDescription = "Rotate",
-                                active = false,
-                                accent = accent,
-                                onClick = {
-                                    bumpInteraction()
-                                    manualLandscapeOverride = !isLandscapeActive
-                                },
-                                modifier = Modifier.testTag("video_dock_rotate_button")
-                            )
-                            VideoDockQuickActionButton(
-                                icon = MikaIcons.SoundControl,
-                                contentDescription = "Speed & Sound (double-tap to reset)",
-                                active = showSoundControlOverlay,
-                                accent = accent,
-                                onClick = {
-                                    bumpInteraction()
-                                    if (soundControlContent != null) {
-                                        showSoundControlOverlay = true
-                                    } else {
-                                        showSpeedDialog = true
-                                    }
-                                },
-                                onDoubleClick = onResetSoundControl?.let { reset ->
-                                    {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.padding(horizontal = 2.dp)
+                            ) {
+                                VideoDockQuickActionButton(
+                                    icon = MikaIcons.RotateScreen,
+                                    contentDescription = "Rotate",
+                                    active = false,
+                                    accent = accent,
+                                    borderless = true,
+                                    onClick = {
                                         bumpInteraction()
-                                        reset()
-                                    }
-                                },
-                                modifier = Modifier.testTag("video_dock_sound_control_button")
-                            )
-                            val handleRepeatCycle = onCycleRepeatMode ?: onToggleLoop
-                            VideoDockQuickActionButton(
-                                icon = if (videoState.repeatMode == RepeatMode.ONE) {
-                                    MikaIcons.RepeatOne
-                                } else {
-                                    MikaIcons.Repeat
-                                },
-                                contentDescription = when (videoState.repeatMode) {
-                                    RepeatMode.OFF -> "Repeat off"
-                                    RepeatMode.ALL -> "Repeat all"
-                                    RepeatMode.ONE -> "Repeat one"
-                                },
-                                active = videoState.repeatMode != RepeatMode.OFF,
-                                accent = accent,
-                                onClick = {
-                                    bumpInteraction()
-                                    handleRepeatCycle()
-                                },
-                                modifier = Modifier.testTag("video_dock_loop_button")
-                            )
+                                        manualLandscapeOverride = !isLandscapeActive
+                                    },
+                                    modifier = Modifier.testTag("video_dock_rotate_button")
+                                )
+                                VideoDockQuickActionButton(
+                                    icon = MikaIcons.SoundControl,
+                                    contentDescription = "Speed & Sound (double-tap to reset)",
+                                    active = showSoundControlOverlay,
+                                    accent = accent,
+                                    borderless = true,
+                                    onClick = {
+                                        bumpInteraction()
+                                        if (soundControlContent != null) {
+                                            showSoundControlOverlay = true
+                                        } else {
+                                            showSpeedDialog = true
+                                        }
+                                    },
+                                    onDoubleClick = onResetSoundControl?.let { reset ->
+                                        {
+                                            bumpInteraction()
+                                            reset()
+                                        }
+                                    },
+                                    modifier = Modifier.testTag("video_dock_sound_control_button")
+                                )
+                                val handleRepeatCycle = onCycleRepeatMode ?: onToggleLoop
+                                VideoDockQuickActionButton(
+                                    icon = if (videoState.repeatMode == RepeatMode.ONE) {
+                                        MikaIcons.RepeatOne
+                                    } else {
+                                        MikaIcons.Repeat
+                                    },
+                                    contentDescription = when (videoState.repeatMode) {
+                                        RepeatMode.OFF -> "Repeat off"
+                                        RepeatMode.ALL -> "Repeat all"
+                                        RepeatMode.ONE -> "Repeat one"
+                                    },
+                                    active = videoState.repeatMode != RepeatMode.OFF,
+                                    accent = accent,
+                                    borderless = true,
+                                    onClick = {
+                                        bumpInteraction()
+                                        handleRepeatCycle()
+                                    },
+                                    modifier = Modifier.testTag("video_dock_loop_button")
+                                )
+                                VideoDockQuickActionButton(
+                                    icon = MikaIcons.AspectRatio,
+                                    contentDescription = "Aspect ratio (${videoState.resizeMode.label})",
+                                    active = videoState.resizeMode != VideoResizeMode.FIT,
+                                    accent = accent,
+                                    borderless = true,
+                                    onClick = {
+                                        bumpInteraction()
+                                        userZoomScale = 1f
+                                        userPanOffsetX = 0f
+                                        userPanOffsetY = 0f
+                                        val nextModes = VideoResizeMode.entries
+                                        val nextLabel = nextModes[(nextModes.indexOf(videoState.resizeMode) + 1) % nextModes.size].label
+                                        onCycleResizeMode()
+                                        showTransientHud(VideoHudMode.ACTION, nextLabel)
+                                    },
+                                    modifier = Modifier.testTag("video_dock_aspect_ratio_button")
+                                )
+                            }
                         }
                     }
 
@@ -2469,6 +2603,20 @@ fun FullVideoPlayerScreen(
                     )
                 }
             }
+        }
+
+        // Thin 1.dp progress line pinned at the very bottom edge when controls are hidden.
+        if (!controlsVisible && !isInPipMode && playbackError == null) {
+            VideoBottomEdgeProgressLine(
+                positionStateFlow = positionStateFlow,
+                fallbackDurationMs = video.durationMs,
+                accent = accent,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .height(1.dp)
+                    .testTag("video_hidden_bottom_progress")
+            )
         }
 
         // Right-side Shared Queue Panel
@@ -2788,6 +2936,7 @@ private fun VideoQueueSidePanel(
                                 isVideo = song.isVideoTrack(),
                                 isCurrent = isCurrent,
                                 accent = accent,
+                                song = song,
                                 onClick = { onSelectSharedIndex(idx) },
                                 modifier = Modifier.testTag("video_queue_item_$idx")
                             )
@@ -2805,6 +2954,7 @@ private fun VideoQueueSidePanel(
                                 isVideo = true,
                                 isCurrent = isCurrent,
                                 accent = accent,
+                                videoItem = v,
                                 onClick = { onSelectVideoIndex(idx) },
                                 modifier = Modifier.testTag("video_queue_item_$idx")
                             )
@@ -2824,24 +2974,72 @@ private fun QueueSidePanelRow(
     isCurrent: Boolean,
     accent: Color,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    song: Song? = null,
+    videoItem: VideoItem? = null
 ) {
+    val context = LocalContext.current
     Row(
         modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
             .background(if (isCurrent) accent.copy(alpha = 0.22f) else Color.White.copy(alpha = 0.05f))
             .clickable(onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 10.dp),
+            .padding(horizontal = 10.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        Icon(
-            imageVector = if (isVideo) MikaIcons.VideoLinear else MikaIcons.MusicNote,
-            contentDescription = null,
-            tint = if (isCurrent) accent else Color.White.copy(alpha = 0.72f),
-            modifier = Modifier.size(18.dp)
-        )
+        Box(
+            modifier = Modifier
+                .size(44.dp)
+                .clip(RoundedCornerShape(8.dp))
+                .background(Color.White.copy(alpha = 0.1f)),
+            contentAlignment = Alignment.Center
+        ) {
+            when {
+                song != null -> {
+                    TrackArtwork(
+                        song = song,
+                        cornerRadius = 8.dp,
+                        crossfade = false,
+                        bitmapSizePx = 128,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
+                videoItem != null -> {
+                    val thumb by produceState<ImageBitmap?>(
+                        initialValue = null,
+                        key1 = videoItem.id,
+                        key2 = videoItem.contentUri
+                    ) {
+                        value = VideoScanner.getOrLoadThumbnail(context, videoItem)
+                    }
+                    if (thumb != null) {
+                        Image(
+                            bitmap = thumb!!,
+                            contentDescription = videoItem.title,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    } else {
+                        Icon(
+                            imageVector = MikaIcons.VideoLinear,
+                            contentDescription = null,
+                            tint = if (isCurrent) accent else Color.White.copy(alpha = 0.72f),
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
+                else -> {
+                    Icon(
+                        imageVector = if (isVideo) MikaIcons.VideoLinear else MikaIcons.MusicNote,
+                        contentDescription = null,
+                        tint = if (isCurrent) accent else Color.White.copy(alpha = 0.72f),
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+            }
+        }
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = title,
@@ -2875,6 +3073,7 @@ private fun VideoOverlayCircleButton(
     onClick: () -> Unit,
     onDoubleClick: (() -> Unit)? = null,
     enabled: Boolean = true,
+    borderless: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val haptic = LocalHapticFeedback.current
@@ -2926,11 +3125,13 @@ private fun VideoOverlayCircleButton(
         Surface(
             shape = CircleShape,
             color = when {
+                borderless && active -> accent.copy(alpha = 0.28f)
+                borderless -> Color.Transparent
                 !enabled -> Color.Black.copy(alpha = 0.25f)
                 active -> accent.copy(alpha = 0.25f)
                 else -> Color.Black.copy(alpha = 0.45f)
             },
-            border = BorderStroke(
+            border = if (borderless) null else BorderStroke(
                 width = 1.dp,
                 color = when {
                     !enabled -> Color.White.copy(alpha = 0.10f)
@@ -2965,6 +3166,7 @@ private fun VideoDockQuickActionButton(
     onClick: () -> Unit,
     onDoubleClick: (() -> Unit)? = null,
     enabled: Boolean = true,
+    borderless: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     VideoOverlayCircleButton(
@@ -2977,6 +3179,7 @@ private fun VideoDockQuickActionButton(
         onClick = onClick,
         onDoubleClick = onDoubleClick,
         enabled = enabled,
+        borderless = borderless,
         modifier = modifier
     )
 }
@@ -3121,27 +3324,22 @@ private fun VideoFullBottomSeekbar(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Surface(
-            onClick = { onInteraction() },
-            shape = RoundedCornerShape(50),
-            color = Color.White.copy(alpha = 0.14f),
-            border = BorderStroke(0.75.dp, Color.White.copy(alpha = 0.18f)),
+        // Plain bold timestamp without pill background or border.
+        Box(
+            contentAlignment = Alignment.Center,
             modifier = Modifier
-                .heightIn(min = 34.dp)
                 .minimumInteractiveComponentSize()
+                .clip(RoundedCornerShape(6.dp))
+                .clickable { onInteraction() }
+                .padding(horizontal = 4.dp, vertical = 6.dp)
                 .testTag("video_time_elapsed")
         ) {
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-            ) {
-                Text(
-                    text = Formatters.formatDuration(shownPos),
-                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                    color = Color.White,
-                    maxLines = 1
-                )
-            }
+            Text(
+                text = Formatters.formatDuration(shownPos),
+                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                color = Color.White,
+                maxLines = 1
+            )
         }
 
         MikaSleekSlider(
@@ -3177,30 +3375,45 @@ private fun VideoFullBottomSeekbar(
                 .testTag("video_full_seekbar")
         )
 
-        Surface(
-            onClick = {
-                onInteraction()
-                showRemainingTime = !showRemainingTime
-            },
-            shape = RoundedCornerShape(50),
-            color = Color.White.copy(alpha = 0.14f),
-            border = BorderStroke(0.75.dp, Color.White.copy(alpha = 0.18f)),
+        Box(
+            contentAlignment = Alignment.Center,
             modifier = Modifier
-                .heightIn(min = 34.dp)
                 .minimumInteractiveComponentSize()
+                .clip(RoundedCornerShape(6.dp))
+                .clickable {
+                    onInteraction()
+                    showRemainingTime = !showRemainingTime
+                }
+                .padding(horizontal = 4.dp, vertical = 6.dp)
                 .testTag("video_time_total")
         ) {
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-            ) {
-                Text(
-                    text = rightTimeLabel,
-                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                    color = Color.White,
-                    maxLines = 1
-                )
-            }
+            Text(
+                text = rightTimeLabel,
+                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                color = Color.White,
+                maxLines = 1
+            )
+        }
+    }
+}
+
+@Composable
+private fun VideoBottomEdgeProgressLine(
+    positionStateFlow: StateFlow<VideoPositionState>,
+    fallbackDurationMs: Long,
+    accent: Color,
+    modifier: Modifier = Modifier
+) {
+    val posState by positionStateFlow.collectAsStateWithLifecycle()
+    val total = posState.durationMs.coerceAtLeast(fallbackDurationMs).coerceAtLeast(1L)
+    val fraction = (posState.positionMs.toFloat() / total.toFloat()).coerceIn(0f, 1f)
+    Canvas(modifier = modifier) {
+        drawRect(color = Color.White.copy(alpha = 0.22f))
+        if (fraction > 0f) {
+            drawRect(
+                color = accent,
+                size = Size(width = size.width * fraction, height = size.height)
+            )
         }
     }
 }

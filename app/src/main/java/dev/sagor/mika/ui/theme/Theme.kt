@@ -265,8 +265,10 @@ fun MikaTheme(
     } else {
         settings.customAccentArgb
     }
+    val isCustomColorMode = settings.accentColorId == "custom"
     val manualAccent = AccentPalette.resolve(settings.accentColorId, effectiveCustomArgb)
     val selectedSeed = when {
+        isCustomColorMode && effectiveCustomArgb != 0L -> manualAccent.color
         settings.autoColoring && autoAccentPair != null -> autoAccentPair.first
         settings.pickColorsFromWallpaper && wallpaperColor != null -> wallpaperColor
         else -> manualAccent.color
@@ -274,7 +276,7 @@ fun MikaTheme(
     val neutralSeed = if (isDark) Color(0xFF94A3B8) else Color(0xFF475569)
     val appSeedColor = if (settings.applyColorOnApp) selectedSeed else neutralSeed
     val playerSeedColor = when {
-        songPlayerAccentOverride != null -> songPlayerAccentOverride
+        songPlayerAccentOverride != null && !isCustomColorMode -> songPlayerAccentOverride
         settings.applyColorOnPlayer -> selectedSeed
         else -> neutralSeed
     }
@@ -286,10 +288,10 @@ fun MikaTheme(
     // Smooth single-hue multi-shade gradients tailored for Light vs Dark mode
     val effectiveGradStart: Color
     val effectiveGradEnd: Color
-    if ((settings.autoColoring && autoAccentPair != null) || (settings.pickColorsFromWallpaper && wallpaperColor != null)) {
+    if (!isCustomColorMode && ((settings.autoColoring && autoAccentPair != null) || (settings.pickColorsFromWallpaper && wallpaperColor != null))) {
         effectiveGradStart = harmonicShades.gradientStart
         effectiveGradEnd = harmonicShades.gradientEnd
-    } else if (settings.gradientStyle != GradientStyle.NONE && artworkAccentPair != null && settings.applyGradientToSurfaces) {
+    } else if (!isCustomColorMode && settings.gradientStyle != GradientStyle.NONE && artworkAccentPair != null && settings.applyGradientToSurfaces) {
         val artShades = AccentPalette.deriveHarmonicThemeColors(artworkAccentPair.second, isDark = isDark)
         effectiveGradStart = lerp(harmonicShades.gradientStart, artShades.gradientStart, 0.35f)
         effectiveGradEnd = lerp(harmonicShades.gradientEnd, artShades.gradientEnd, 0.35f)

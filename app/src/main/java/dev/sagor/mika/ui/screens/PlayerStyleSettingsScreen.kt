@@ -731,63 +731,59 @@ fun PlayerSettingsScreen(
             }
 
             item {
-                StudioSliderCard(
-                    title = "Artwork Size",
-                    valueLabel = "${(draftFull.artworkScale * 100).roundToInt()}%",
-                    value = draftFull.artworkScale.coerceIn(0.60f, 1.25f),
-                    valueRange = 0.60f..1.25f,
-                    onValueChange = {
-                        draftFull = draftFull.copy(artworkScale = (it * 20f).roundToInt() / 20f)
-                        onUpdateFullPlayerConfig(draftFull)
-                    }
-                )
-            }
-            item {
-                StudioSliderCard(
-                    title = "Waveform Seekbar Bar Count",
-                    valueLabel = "${draftFull.waveformBarCount.coerceIn(40, 120)} bars",
-                    value = draftFull.waveformBarCount.coerceIn(40, 120).toFloat(),
-                    valueRange = 40f..120f,
-                    onValueChange = {
-                        draftFull = draftFull.copy(waveformBarCount = it.roundToInt().coerceIn(40, 120))
-                        onUpdateFullPlayerConfig(draftFull)
-                    }
-                )
-            }
-            item {
-                StudioSliderCard(
-                    title = "Artwork Corner Radius",
-                    valueLabel = "${draftFull.artworkCornerDp}dp",
-                    value = draftFull.artworkCornerDp.toFloat(),
-                    valueRange = 0f..48f,
-                    onValueChange = {
-                        draftFull = draftFull.copy(artworkCornerDp = it.roundToInt())
-                        onUpdateFullPlayerConfig(draftFull)
-                    }
-                )
-            }
-            item {
-                StudioSliderCard(
-                    title = "Artwork Border Width",
-                    valueLabel = "${draftFull.artworkBorderDp}dp",
-                    value = draftFull.artworkBorderDp.toFloat(),
-                    valueRange = 0f..14f,
-                    onValueChange = {
-                        draftFull = draftFull.copy(artworkBorderDp = it.roundToInt())
-                        onUpdateFullPlayerConfig(draftFull)
-                    }
-                )
-            }
-            item {
-                StudioSliderCard(
-                    title = "Transport Controls Scale",
-                    valueLabel = "${(draftFull.controlsScale * 100).roundToInt()}%",
-                    value = draftFull.controlsScale,
-                    valueRange = 0.80f..1.25f,
-                    onValueChange = {
-                        draftFull = draftFull.copy(controlsScale = (it * 20f).roundToInt() / 20f)
-                        onUpdateFullPlayerConfig(draftFull)
-                    }
+                StudioSliderGroup(
+                    items = listOf(
+                        StudioSliderSpec(
+                            title = "Artwork Size",
+                            valueLabel = "${(draftFull.artworkScale * 100).roundToInt()}%",
+                            value = draftFull.artworkScale.coerceIn(0.60f, 1.25f),
+                            valueRange = 0.60f..1.25f,
+                            onValueChange = {
+                                draftFull = draftFull.copy(artworkScale = (it * 20f).roundToInt() / 20f)
+                                onUpdateFullPlayerConfig(draftFull)
+                            }
+                        ),
+                        StudioSliderSpec(
+                            title = "Waveform Seekbar Bar Count",
+                            valueLabel = "${draftFull.waveformBarCount.coerceIn(40, 120)} bars",
+                            value = draftFull.waveformBarCount.coerceIn(40, 120).toFloat(),
+                            valueRange = 40f..120f,
+                            onValueChange = {
+                                draftFull = draftFull.copy(waveformBarCount = it.roundToInt().coerceIn(40, 120))
+                                onUpdateFullPlayerConfig(draftFull)
+                            }
+                        ),
+                        StudioSliderSpec(
+                            title = "Artwork Corner Radius",
+                            valueLabel = "${draftFull.artworkCornerDp}dp",
+                            value = draftFull.artworkCornerDp.toFloat(),
+                            valueRange = 0f..48f,
+                            onValueChange = {
+                                draftFull = draftFull.copy(artworkCornerDp = it.roundToInt())
+                                onUpdateFullPlayerConfig(draftFull)
+                            }
+                        ),
+                        StudioSliderSpec(
+                            title = "Artwork Border Width",
+                            valueLabel = "${draftFull.artworkBorderDp}dp",
+                            value = draftFull.artworkBorderDp.toFloat(),
+                            valueRange = 0f..14f,
+                            onValueChange = {
+                                draftFull = draftFull.copy(artworkBorderDp = it.roundToInt())
+                                onUpdateFullPlayerConfig(draftFull)
+                            }
+                        ),
+                        StudioSliderSpec(
+                            title = "Transport Controls Scale",
+                            valueLabel = "${(draftFull.controlsScale * 100).roundToInt()}%",
+                            value = draftFull.controlsScale,
+                            valueRange = 0.80f..1.25f,
+                            onValueChange = {
+                                draftFull = draftFull.copy(controlsScale = (it * 20f).roundToInt() / 20f)
+                                onUpdateFullPlayerConfig(draftFull)
+                            }
+                        )
+                    )
                 )
             }
 
@@ -1210,6 +1206,65 @@ private fun StudioSectionHeader(title: String, accent: Color) {
         color = accent,
         modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
     )
+}
+
+private data class StudioSliderSpec(
+    val title: String,
+    val valueLabel: String,
+    val value: Float,
+    val valueRange: ClosedFloatingPointRange<Float>,
+    val onValueChange: (Float) -> Unit
+)
+
+@Composable
+private fun StudioSliderGroup(
+    items: List<StudioSliderSpec>
+) {
+    var activeSpec by remember { mutableStateOf<StudioSliderSpec?>(null) }
+    Surface(
+        shape = dev.sagor.mika.ui.theme.mikaRoundedShape(),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
+        modifier = Modifier.testTag("studio_slider_group")
+    ) {
+        Column(modifier = Modifier.padding(vertical = 4.dp)) {
+            items.forEachIndexed { idx, spec ->
+                dev.sagor.mika.ui.components.MikaSliderSettingRow(
+                    title = spec.title,
+                    valueText = spec.valueLabel,
+                    onClick = { activeSpec = spec },
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 2.dp)
+                )
+                if (idx < items.lastIndex) {
+                    HorizontalDivider(
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
+                        modifier = Modifier.padding(horizontal = 14.dp)
+                    )
+                }
+            }
+        }
+    }
+    activeSpec?.let { spec ->
+        dev.sagor.mika.ui.components.MikaSliderSettingDialog(
+            title = spec.title,
+            value = spec.value,
+            valueRange = spec.valueRange,
+            defaultValue = (spec.valueRange.start + spec.valueRange.endInclusive) / 2f,
+            formatValue = { v ->
+                if (spec.valueRange.endInclusive - spec.valueRange.start <= 2.5f) {
+                    String.format(java.util.Locale.US, "%.2f", v)
+                } else {
+                    v.toInt().toString()
+                }
+            },
+            onConfirm = { newVal ->
+                spec.onValueChange(newVal)
+                activeSpec = null
+            },
+            onDismiss = { activeSpec = null },
+            testTagPrefix = "studio_slider_${spec.title.lowercase().replace(Regex("[^a-z0-9]+"), "_")}"
+        )
+    }
 }
 
 @Composable

@@ -265,6 +265,7 @@ import dev.sagor.mika.ui.screens.LyricsScreen
 import dev.sagor.mika.ui.screens.MainLibraryScreen
 import dev.sagor.mika.ui.screens.MikaNavigationDrawerContent
 import dev.sagor.mika.ui.screens.MiniPlayerSettingsScreen
+import dev.sagor.mika.ui.screens.OnboardingScreen
 import dev.sagor.mika.ui.screens.PlayerSettingsScreen
 import dev.sagor.mika.ui.screens.PlaylistDetailScreen
 import dev.sagor.mika.ui.screens.PlaylistsScreen
@@ -1189,8 +1190,8 @@ fun MikaAppRoot(
         audioPermissionLauncher.launch(perms)
     }
 
-    LaunchedEffect(Unit) {
-        if (!hasAudioPermission || !hasVideoPermission) {
+    LaunchedEffect(settings.hasCompletedOnboarding) {
+        if (settings.hasCompletedOnboarding && (!hasAudioPermission || !hasVideoPermission)) {
             requestAudioPermissions()
         }
     }
@@ -1895,6 +1896,18 @@ fun MikaAppRoot(
         autoAccentPair = brightArtworkColors,
         songPlayerAccentOverride = songPlayerAccentOverride
     ) {
+        // Show the welcome & permission onboarding screen before any OS permission dialog or app chrome.
+        if (!settings.hasCompletedOnboarding) {
+            OnboardingScreen(
+                onAudioPermissionChanged = viewModel::onPermissionChanged,
+                onVideoPermissionChanged = viewModel::onVideoPermissionChanged,
+                onLaunch = {
+                    viewModel.setHasCompletedOnboarding(true)
+                }
+            )
+            return@MikaTheme
+        }
+
         val onListArtworkGesture: (Song, ArtworkGestureAction, Int) -> Unit = { song, action, swipeDirection ->
             when (action) {
                 ArtworkGestureAction.NONE -> Unit
@@ -2022,11 +2035,12 @@ fun MikaAppRoot(
             val fallbackBottomInset = (if (showUnifiedMini && !showSongSelectionDock) fallbackMiniHeight else 0.dp) +
                 (if (!showSongSelectionDock) fallbackNavHeight else 0.dp)
             val measuredBottomInsetDp = with(density) { measuredBottomDockHeightPx.toDp() }
+            val extraBottomBreathing = if (showUnifiedMini) 14.dp else 0.dp
             val miniPlayerBottomInset = when {
                 showSongSelectionDock -> 0.dp
                 !showUnifiedMini && !showBottomNavBarDock -> 0.dp
-                measuredBottomDockHeightPx > 0 -> maxOf(measuredBottomInsetDp, fallbackBottomInset - 20.dp)
-                else -> fallbackBottomInset
+                measuredBottomDockHeightPx > 0 -> maxOf(measuredBottomInsetDp, fallbackBottomInset - 12.dp) + extraBottomBreathing
+                else -> fallbackBottomInset + extraBottomBreathing
             }
             val topNavInsetDp = if (showTopNavBar) {
                 if (measuredTopNavHeightPx > 0) with(density) { measuredTopNavHeightPx.toDp() } else 64.dp
@@ -3188,6 +3202,7 @@ fun MikaAppRoot(
                                 onSetVideoLeftSwipeBrightness = viewModel::setVideoLeftSwipeBrightness,
                                 onSetEnablePipOnMinimize = viewModel::setEnablePipOnMinimize,
                                 onSetVideoOrientationMode = viewModel::setVideoOrientationMode,
+                                onSetVideoBlurBackground = viewModel::setVideoBlurBackgroundEnabled,
                                 onSetKillPlayerOnDismiss = viewModel::setKillPlayerOnDismiss,
                                 onSetOnNotificationTap = viewModel::setOnNotificationTap,
                                 onSetDismissibleMiniplayer = viewModel::setDismissibleMiniplayer,
@@ -4174,7 +4189,7 @@ fun MikaAppRoot(
                                             progressFlow = viewModel.playbackProgress,
                                             artworkAccentPair = artworkColors,
                                             applyNavigationBarsPadding = !showBottomNavBarDock,
-                                            forceTrackColors = settings.forceMiniPlayerTrackColors,
+                                            forceTrackColors = false,
                                             dismissibleMiniplayer = settings.dismissibleMiniplayer,
                                             onDismissMiniplayer = {
                                                 showFloatingOverlayMiniPlayer = false
@@ -4222,7 +4237,7 @@ fun MikaAppRoot(
                                                 progressFlow = videoMiniProgressFlow,
                                                 artworkAccentPair = artworkColors,
                                                 applyNavigationBarsPadding = !showBottomNavBarDock,
-                                                forceTrackColors = settings.forceMiniPlayerTrackColors,
+                                                forceTrackColors = false,
                                                 dismissibleMiniplayer = settings.dismissibleMiniplayer,
                                                 isFavoriteOverride = liveVideo.isFavorite,
                                                 onDismissMiniplayer = {
@@ -5205,6 +5220,7 @@ fun MikaAppRoot(
                             },
                             onDetachTextureView = viewModel.videoPlaybackController::detachTextureView,
                             systemHideStatusBar = settings.hideStatusBar,
+                            blurBackgroundOnLetterbox = settings.videoBlurBackgroundEnabled,
                             onTogglePlayPause = viewModel.videoPlaybackController::togglePlayPause,
                             onSeekTo = viewModel.videoPlaybackController::seekTo,
                             onSeekRelative = viewModel.videoPlaybackController::seekRelative,

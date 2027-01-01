@@ -103,109 +103,6 @@ internal fun LazyListScope.settingsThemeCategoryItems(
             title = "Theme & Colors",
             highlighted = activeHighlightKey == "theme_colors"
         ) {
-            // Compact live theme preview strip
-            Surface(
-                shape = RoundedCornerShape(16.dp),
-                color = when {
-                    isAmoledActive -> Color.Black
-                    settings.themeMode == ThemeMode.DARK -> Color(0xFF14171F)
-                    settings.themeMode == ThemeMode.LIGHT -> Color(0xFFF6F7FB)
-                    else -> MaterialTheme.colorScheme.surfaceContainerHigh
-                },
-                border = BorderStroke(
-                    width = 1.dp,
-                    color = accent.copy(alpha = if (isAmoledActive) 0.45f else 0.25f)
-                ),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 14.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(38.dp)
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(
-                                    Brush.linearGradient(
-                                        listOf(accent, LocalMikaColors.current.accentSecondary)
-                                    )
-                                ),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = when {
-                                    isAmoledActive -> MikaIcons.Moon
-                                    settings.themeMode == ThemeMode.LIGHT -> MikaIcons.Sun
-                                    settings.themeMode == ThemeMode.DARK -> MikaIcons.Moon
-                                    else -> MikaIcons.SystemTheme
-                                },
-                                contentDescription = null,
-                                tint = Color.White,
-                                modifier = Modifier.size(mikaScaledIcon(19.dp))
-                            )
-                        }
-                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text(
-                                text = "$activeModeLabel Theme",
-                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                                color = when {
-                                    settings.themeMode == ThemeMode.LIGHT -> Color(0xFF14171F)
-                                    settings.themeMode == ThemeMode.DARK -> Color(0xFFF4F6FA)
-                                    else -> MaterialTheme.colorScheme.onSurface
-                                },
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Text(
-                                text = if (isAmoledActive) "Pure black surfaces · OLED friendly" else "Live palette across player & library",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = when {
-                                    settings.themeMode == ThemeMode.LIGHT -> Color(0xFF5A6270)
-                                    settings.themeMode == ThemeMode.DARK -> Color(0xFFA0A8B8)
-                                    else -> MaterialTheme.colorScheme.onSurfaceVariant
-                                },
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                    }
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(5.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(14.dp)
-                                .clip(CircleShape)
-                                .background(accent)
-                        )
-                        Box(
-                            modifier = Modifier
-                                .size(14.dp)
-                                .clip(CircleShape)
-                                .background(lightCustomColor)
-                                .border(1.dp, Color.White.copy(alpha = 0.55f), CircleShape)
-                        )
-                        Box(
-                            modifier = Modifier
-                                .size(14.dp)
-                                .clip(CircleShape)
-                                .background(darkCustomColor)
-                                .border(1.dp, Color.White.copy(alpha = 0.35f), CircleShape)
-                        )
-                    }
-                }
-            }
-
             SettingsHighlightableRow(highlighted = activeHighlightKey == "theme_mode" || activeHighlightKey == "pitch_black") {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
@@ -405,27 +302,35 @@ internal fun LazyListScope.settingsThemeCategoryItems(
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
 
             // Accent Color — refined preset swatches only (Color Picker moved to Custom Color)
+            val isAutoColorModeActive = settings.autoColoring && settings.accentColorId != "custom"
+            val isCustomColorModeActive = settings.accentColorId == "custom"
+            val isPresetAccentActive = !isAutoColorModeActive && !isCustomColorModeActive
+
             SettingsHighlightableRow(highlighted = activeHighlightKey == "accent_color") {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Accent Color",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = if (isPresetAccentActive) "Active signature palette" else "Tap a swatch to switch off Auto / Custom",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    if (isPresetAccentActive) {
+                        Surface(shape = CircleShape, color = accent.copy(alpha = 0.14f)) {
                             Text(
-                                text = "Accent Color",
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Text(
-                                text = if (settings.autoColoring) {
-                                    "Preset fallback when paused or untagged"
-                                } else {
-                                    "Choose a curated signature palette"
-                                },
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                text = "Active",
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                color = accent,
+                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
                             )
                         }
                     }
@@ -435,7 +340,11 @@ internal fun LazyListScope.settingsThemeCategoryItems(
             Surface(
                 shape = RoundedCornerShape(16.dp),
                 color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.30f),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.32f)),
+                border = BorderStroke(
+                    1.dp,
+                    if (isPresetAccentActive) accent.copy(alpha = 0.38f)
+                    else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.32f)
+                ),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 LazyRow(
@@ -446,7 +355,7 @@ internal fun LazyListScope.settingsThemeCategoryItems(
                         .testTag("accent_color_row")
                 ) {
                     items(AccentPalette.options, key = { it.id }) { option ->
-                        val selected = settings.accentColorId == option.id
+                        val selected = isPresetAccentActive && settings.accentColorId == option.id
                         Column(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             modifier = Modifier
@@ -517,7 +426,7 @@ internal fun LazyListScope.settingsThemeCategoryItems(
 
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
 
-            // Promoted Custom Color section — Color Picker works ONLY for these Custom Color swatches
+            // Promoted Custom Color section — tapping either card directly opens Color Picker
             SettingsHighlightableRow(
                 highlighted = activeHighlightKey == "default_light_color" || activeHighlightKey == "default_dark_color"
             ) {
@@ -533,31 +442,20 @@ internal fun LazyListScope.settingsThemeCategoryItems(
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.Bold
                             )
-                            
+                            Text(
+                                text = if (isCustomColorModeActive) "Permanent custom color · unaffected by tracks"
+                                else "Tap either card to pick a fixed color",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                         }
-                        Surface(
-                            onClick = onToggleCustomColorPicker,
-                            shape = RoundedCornerShape(50),
-                            color = accent.copy(alpha = 0.14f),
-                            border = BorderStroke(1.dp, accent.copy(alpha = 0.35f)),
-                            modifier = Modifier.testTag("toggle_custom_color_picker")
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                Icon(
-                                    imageVector = MikaIcons.Palette,
-                                    contentDescription = null,
-                                    tint = accent,
-                                    modifier = Modifier.size(16.dp)
-                                )
+                        if (isCustomColorModeActive) {
+                            Surface(shape = CircleShape, color = accent.copy(alpha = 0.14f)) {
                                 Text(
-                                    text = "Color Picker",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    fontWeight = FontWeight.Bold,
-                                    color = accent
+                                    text = "Active",
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                    color = accent,
+                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
                                 )
                             }
                         }
@@ -572,8 +470,8 @@ internal fun LazyListScope.settingsThemeCategoryItems(
                             shape = RoundedCornerShape(14.dp),
                             color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.38f),
                             border = BorderStroke(
-                                width = if (settings.themeMode == ThemeMode.LIGHT) 1.5.dp else 1.dp,
-                                color = if (settings.themeMode == ThemeMode.LIGHT) lightCustomColor
+                                width = if (isCustomColorModeActive && settings.themeMode != ThemeMode.DARK) 1.6.dp else 1.dp,
+                                color = if (isCustomColorModeActive && settings.themeMode != ThemeMode.DARK) lightCustomColor
                                 else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
                             ),
                             modifier = Modifier
@@ -624,8 +522,8 @@ internal fun LazyListScope.settingsThemeCategoryItems(
                             shape = RoundedCornerShape(14.dp),
                             color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.38f),
                             border = BorderStroke(
-                                width = if (settings.themeMode == ThemeMode.DARK) 1.5.dp else 1.dp,
-                                color = if (settings.themeMode == ThemeMode.DARK) darkCustomColor
+                                width = if (isCustomColorModeActive && settings.themeMode == ThemeMode.DARK) 1.6.dp else 1.dp,
+                                color = if (isCustomColorModeActive && settings.themeMode == ThemeMode.DARK) darkCustomColor
                                 else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
                             ),
                             modifier = Modifier
@@ -1017,8 +915,8 @@ internal fun ColorAndThemeExtrasCard(
                 ExtrasSwitchRow(
                     icon = MikaIcons.Palette,
                     title = "Auto Coloring",
-                    subtitle = "Derive harmonic player shades from track artwork",
-                    checked = settings.autoColoring,
+                    subtitle = "Derive harmonic player shades from track artwork (disables Custom & Preset)",
+                    checked = settings.autoColoring && settings.accentColorId != "custom",
                     onCheckedChange = onToggleAutoColoring,
                     testTag = "auto_coloring_switch"
                 )
@@ -1051,16 +949,6 @@ internal fun ColorAndThemeExtrasCard(
                     checked = settings.pickColorsFromWallpaper,
                     onCheckedChange = onTogglePickColorsFromWallpaper,
                     testTag = "wallpaper_colors_switch"
-                )
-            }
-            SettingsHighlightableRow(highlighted = activeHighlightKey == "force_miniplayer_colors") {
-                ExtrasSwitchRow(
-                    icon = MikaIcons.Disc,
-                    title = "Force miniplayer to follow track colors",
-                    subtitle = "Overrides Auto Coloring, Wallpaper & Custom Color",
-                    checked = settings.forceMiniPlayerTrackColors,
-                    onCheckedChange = onToggleForceMiniPlayerTrackColors,
-                    testTag = "force_miniplayer_colors_switch"
                 )
             }
         }

@@ -316,6 +316,8 @@ class SettingsDataStore(private val context: Context) {
         val AUTO_PLAY_NEXT_VIDEO = booleanPreferencesKey("auto_play_next_video")
         val ENABLE_PIP_ON_MINIMIZE = booleanPreferencesKey("enable_pip_on_minimize")
         val VIDEO_ORIENTATION_MODE = stringPreferencesKey("video_orientation_mode")
+        val VIDEO_BLUR_BACKGROUND_ENABLED = booleanPreferencesKey("video_blur_background_enabled")
+        val HAS_COMPLETED_ONBOARDING = booleanPreferencesKey("has_completed_onboarding")
 
         val ENABLE_BLUR_EFFECT = booleanPreferencesKey("enable_blur_effect")
         val ENABLE_GLOW_EFFECT = booleanPreferencesKey("enable_glow_effect")
@@ -707,6 +709,8 @@ class SettingsDataStore(private val context: Context) {
             autoScanVideo = prefs[Keys.AUTO_SCAN_VIDEO] ?: true,
             includeVideosInLibrary = prefs[Keys.INCLUDE_VIDEOS_IN_LIBRARY] ?: false,
             videoGridView = prefs[Keys.VIDEO_GRID_VIEW] ?: false,
+            videoBlurBackgroundEnabled = prefs[Keys.VIDEO_BLUR_BACKGROUND_ENABLED] ?: true,
+            hasCompletedOnboarding = prefs[Keys.HAS_COMPLETED_ONBOARDING] ?: false,
             videoViewMode = prefs[Keys.VIDEO_VIEW_MODE]
                 ?: if (prefs[Keys.VIDEO_GRID_VIEW] == true) "GRID" else "LIST",
             videoSortField = prefs[Keys.VIDEO_SORT_FIELD]?.let {
@@ -917,13 +921,19 @@ class SettingsDataStore(private val context: Context) {
     }
 
     suspend fun updateAccentColor(id: String) {
-        context.mikaDataStore.edit { it[Keys.ACCENT_COLOR_ID] = id }
+        context.mikaDataStore.edit {
+            it[Keys.ACCENT_COLOR_ID] = id
+            it[Keys.AUTO_COLORING] = false
+            it[Keys.PICK_COLORS_WALLPAPER] = false
+        }
     }
 
     suspend fun updateCustomAccentColor(argb: Long) {
         context.mikaDataStore.edit {
             it[Keys.CUSTOM_ACCENT_ARGB] = argb
             it[Keys.ACCENT_COLOR_ID] = "custom"
+            it[Keys.AUTO_COLORING] = false
+            it[Keys.PICK_COLORS_WALLPAPER] = false
         }
     }
 
@@ -931,15 +941,35 @@ class SettingsDataStore(private val context: Context) {
         context.mikaDataStore.edit {
             it[Keys.CUSTOM_DARK_ACCENT_ARGB] = argb
             it[Keys.ACCENT_COLOR_ID] = "custom"
+            it[Keys.AUTO_COLORING] = false
+            it[Keys.PICK_COLORS_WALLPAPER] = false
         }
     }
 
     suspend fun updateAutoColoring(enabled: Boolean) {
-        context.mikaDataStore.edit { it[Keys.AUTO_COLORING] = enabled }
+        context.mikaDataStore.edit {
+            it[Keys.AUTO_COLORING] = enabled
+            if (enabled) {
+                it[Keys.PICK_COLORS_WALLPAPER] = false
+            }
+        }
     }
 
     suspend fun updatePickColorsFromWallpaper(enabled: Boolean) {
-        context.mikaDataStore.edit { it[Keys.PICK_COLORS_WALLPAPER] = enabled }
+        context.mikaDataStore.edit {
+            it[Keys.PICK_COLORS_WALLPAPER] = enabled
+            if (enabled) {
+                it[Keys.AUTO_COLORING] = false
+            }
+        }
+    }
+
+    suspend fun updateVideoBlurBackgroundEnabled(enabled: Boolean) {
+        context.mikaDataStore.edit { it[Keys.VIDEO_BLUR_BACKGROUND_ENABLED] = enabled }
+    }
+
+    suspend fun updateHasCompletedOnboarding(completed: Boolean) {
+        context.mikaDataStore.edit { it[Keys.HAS_COMPLETED_ONBOARDING] = completed }
     }
 
     suspend fun updateForceMiniPlayerTrackColors(enabled: Boolean) {
@@ -2145,6 +2175,7 @@ class SettingsDataStore(private val context: Context) {
             it[Keys.AUTO_SCAN_VIDEO] = restored.autoScanVideo
             it[Keys.INCLUDE_VIDEOS_IN_LIBRARY] = restored.includeVideosInLibrary
             it[Keys.VIDEO_GRID_VIEW] = restored.videoGridView
+            it[Keys.VIDEO_BLUR_BACKGROUND_ENABLED] = restored.videoBlurBackgroundEnabled
             it[Keys.VIDEO_VIEW_MODE] = restored.videoViewMode
             it[Keys.VIDEO_SORT_FIELD] = restored.videoSortField.name
             it[Keys.VIDEO_SORT_DIRECTION] = restored.videoSortDirection.name

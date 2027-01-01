@@ -289,6 +289,22 @@ object WaveformExtractor {
         }
     }
 
+    fun removeSongWaveform(context: Context, songId: Long) {
+        val prefix = "v2_${songId}_"
+        memoryCache.snapshot().keys
+            .filter { it.startsWith(prefix) }
+            .forEach { memoryCache.remove(it) }
+        MikaPersistentCache.invalidatePrefix(context, CacheCategory.WAVEFORMS, prefix)
+        val dir = File(context.cacheDir, CACHE_DIR)
+        if (dir.exists()) {
+            dir.listFiles()?.forEach { file ->
+                if (file.name.startsWith(prefix) || file.name.contains("_${songId}_")) {
+                    file.delete()
+                }
+            }
+        }
+    }
+
     fun clearCache(context: Context): Long {
         memoryCache.evictAll()
         var freed = MikaPersistentCache.clearCategory(context, CacheCategory.WAVEFORMS)

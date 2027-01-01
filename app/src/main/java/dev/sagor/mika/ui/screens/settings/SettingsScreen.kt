@@ -290,6 +290,7 @@ fun SettingsScreen(
     onSetVideoLeftSwipeBrightness: (Boolean) -> Unit = {},
     onSetEnablePipOnMinimize: (Boolean) -> Unit = {},
     onSetVideoOrientationMode: (VideoOrientationMode) -> Unit = {},
+    onSetVideoBlurBackground: (Boolean) -> Unit = {},
     onSetKillPlayerOnDismiss: (KillPlayerOnDismissMode) -> Unit = {},
     onSetOnNotificationTap: (NotificationTapAction) -> Unit = {},
     onSetDismissibleMiniplayer: (Boolean) -> Unit = {},
@@ -1374,7 +1375,8 @@ fun SettingsScreen(
                                     onSetVideoLeftSwipeBrightness = onSetVideoLeftSwipeBrightness,
                                     onSetEnablePipOnMinimize = onSetEnablePipOnMinimize,
                                     onTogglePipContentMode = onTogglePipContentMode,
-                                    onSetVideoOrientationMode = onSetVideoOrientationMode
+                                    onSetVideoOrientationMode = onSetVideoOrientationMode,
+                                    onSetVideoBlurBackground = onSetVideoBlurBackground
                                 )
                                 SettingsCategory.STORAGE -> settingsStorageCategoryItems(
                                     cacheSizeBytes = cacheSizeBytes,

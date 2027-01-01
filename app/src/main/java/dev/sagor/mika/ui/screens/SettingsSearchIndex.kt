@@ -234,15 +234,6 @@ fun buildSettingsSearchCatalog(): List<SettingsSearchItem> = listOf(
         sectionKey = "color_extras"
     ),
     SettingsSearchItem(
-        id = "force_miniplayer_colors",
-        title = "Force miniplayer to follow track colors",
-        subtitle = "Overrides Auto Coloring, Wallpaper & Default Color",
-        keywords = "force miniplayer track colors",
-        icon = MikaIcons.Disc,
-        category = SettingsCategory.THEME,
-        sectionKey = "color_extras"
-    ),
-    SettingsSearchItem(
         id = "pitch_black",
         title = "AMOLED Mode",
         subtitle = "Pure pitch black background in Theme Mode",
@@ -1008,6 +999,15 @@ fun buildSettingsSearchCatalog(): List<SettingsSearchItem> = listOf(
         subtitle = "Toggle grid or list view on the Videos screen",
         keywords = "video grid layout",
         icon = MikaIcons.VideoLinear,
+        category = SettingsCategory.VIDEO,
+        sectionKey = "video_display"
+    ),
+    SettingsSearchItem(
+        id = "video_blur_background",
+        title = "Blurred Aspect Ratio Background",
+        subtitle = "Fill letterbox or pillarbox bars with a blurred video backdrop",
+        keywords = "video blur background letterbox pillarbox aspect ratio",
+        icon = MikaIcons.Brush,
         category = SettingsCategory.VIDEO,
         sectionKey = "video_display"
     ),

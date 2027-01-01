@@ -894,7 +894,7 @@ class MikaViewModel(application: Application) : AndroidViewModel(application) {
         .stateIn(viewModelScope, SharingStarted.Eagerly, FolderBrowserState())
 
     val searchResults: StateFlow<SearchResultsState> = combine(
-        _searchQuery.debounce(120).distinctUntilChanged(),
+        _searchQuery.debounce(50).distinctUntilChanged(),
         libraryStructuralSongs,
         artists,
         albums,
@@ -921,7 +921,10 @@ class MikaViewModel(application: Application) : AndroidViewModel(application) {
                     it.artist.contains(q, ignoreCase = true) ||
                     it.album.contains(q, ignoreCase = true) ||
                     it.genre.contains(q, ignoreCase = true) ||
-                    it.mood.contains(q, ignoreCase = true)
+                    it.mood.contains(q, ignoreCase = true) ||
+                    it.folderName.contains(q, ignoreCase = true) ||
+                    it.filePath.substringAfterLast('/').contains(q, ignoreCase = true) ||
+                    (it.year > 0 && it.year.toString().contains(q))
             }
             val matchedArtists = artistList.filter { it.name.contains(q, ignoreCase = true) }
             val matchedAlbums = albumList.filter {
@@ -976,7 +979,7 @@ class MikaViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
         .flowOn(Dispatchers.Default)
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), SearchResultsState())
+        .stateIn(viewModelScope, SharingStarted.Eagerly, SearchResultsState())
 
     fun onFirstFrameRendered() {
         dev.sagor.mika.util.MikaStartupProfiler.markFirstFrameDrawn()
@@ -2893,6 +2896,14 @@ class MikaViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch { repository.settingsDataStore.updateVideoGridView(grid) }
     }
 
+    fun setVideoBlurBackgroundEnabled(enabled: Boolean) {
+        viewModelScope.launch { repository.settingsDataStore.updateVideoBlurBackgroundEnabled(enabled) }
+    }
+
+    fun setHasCompletedOnboarding(completed: Boolean) {
+        viewModelScope.launch { repository.settingsDataStore.updateHasCompletedOnboarding(completed) }
+    }
+
     fun setVideoViewMode(mode: String) {
         viewModelScope.launch { repository.settingsDataStore.updateVideoViewMode(mode) }
     }
@@ -3385,11 +3396,15 @@ class MikaViewModel(application: Application) : AndroidViewModel(application) {
 
     fun toggleExcludedFolder(folderPath: String) {
         val current = settings.value.excludedFolders.toMutableSet()
-        if (!current.add(folderPath)) {
+        val added = current.add(folderPath)
+        if (!added) {
             current.remove(folderPath)
         }
         viewModelScope.launch {
             repository.settingsDataStore.updateExcludedFolders(current)
+            if (added) {
+                repository.purgeExcludedFolderSongs(current)
+            }
             scheduleDebouncedRescan()
             refreshVideos(deepScan = false)
         }

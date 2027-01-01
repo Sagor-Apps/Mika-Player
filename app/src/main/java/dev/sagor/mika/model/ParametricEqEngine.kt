@@ -222,131 +222,112 @@ object EqBiquadMath {
         }
     }
 
-    fun defaultBandsFromEqualizer(eq: EqualizerState): List<ParametricEqBand> {
-        val freqs = if (eq.bandFrequenciesHz.isNotEmpty()) {
-            eq.bandFrequenciesHz.map { it.toFloat() }
+    val TEN_BAND_FREQUENCIES_HZ: List<Float> = listOf(
+        31f, 62f, 125f, 250f, 500f, 1000f, 2000f, 4000f, 8000f, 16000f
+    )
+
+    fun formatBandFrequencyShort(freqHz: Float): String {
+        val hz = freqHz.roundToInt()
+        return if (hz >= 1000) {
+            val k = hz / 1000f
+            if (kotlin.math.abs(k - k.roundToInt()) < 0.05f) "${k.roundToInt()}k"
+            else String.format(java.util.Locale.US, "%.1fk", k)
         } else {
-            listOf(60f, 230f, 910f, 3600f, 14000f)
+            hz.toString()
         }
-        return freqs.mapIndexed { idx, hz ->
-            val gain = (eq.bandLevelsMb.getOrElse(idx) { 0 } / 100f).coerceIn(MIN_GAIN_DB, MAX_GAIN_DB)
+    }
+
+    /**
+     * Resamples an existing list of bands (e.g. legacy 5-band prefs) onto the canonical
+     * 10-band octave centers (31, 62, 125, 250, 500, 1k, 2k, 4k, 8k, 16k Hz).
+     */
+    fun resampleToTenBands(source: List<ParametricEqBand>): List<ParametricEqBand> {
+        if (source.size == TEN_BAND_FREQUENCIES_HZ.size) {
+            return source.mapIndexed { idx, band -> band.copy(id = idx).sanitized() }
+        }
+        return TEN_BAND_FREQUENCIES_HZ.mapIndexed { idx, hz ->
+            val gain = if (source.isEmpty()) 0f
+            else combinedResponseDb(source, hz, 0f, EqChannelTarget.ALL).coerceIn(MIN_GAIN_DB, MAX_GAIN_DB)
             val type = when (idx) {
                 0 -> EqFilterType.LOW_SHELF
-                freqs.lastIndex -> EqFilterType.HIGH_SHELF
+                TEN_BAND_FREQUENCIES_HZ.lastIndex -> EqFilterType.HIGH_SHELF
                 else -> EqFilterType.PEAK
             }
             ParametricEqBand(
                 id = idx,
-                freqHz = hz.coerceIn(MIN_FREQ_HZ, MAX_FREQ_HZ),
-                gainDb = gain,
-                q = if (type == EqFilterType.PEAK) 1.2f else 0.71f,
+                freqHz = hz,
+                gainDb = (gain * 2f).roundToInt() / 2f,
+                q = if (type == EqFilterType.PEAK) 1.4f else 0.71f,
                 filterType = type,
                 channel = EqChannelTarget.ALL
             )
         }
     }
 
+    fun defaultBandsFromEqualizer(eq: EqualizerState): List<ParametricEqBand> {
+        val hwFreqs = eq.bandFrequenciesHz
+        val hwLevels = eq.bandLevelsMb
+        return TEN_BAND_FREQUENCIES_HZ.mapIndexed { idx, hz ->
+            val gain = when {
+                hwLevels.isEmpty() -> 0f
+                hwFreqs.size == hwLevels.size && hwFreqs.isNotEmpty() -> {
+                    val nearestIdx = hwFreqs.indices.minByOrNull { i ->
+                        kotlin.math.abs(log10(hwFreqs[i].coerceAtLeast(20).toDouble()) - log10(hz.toDouble()))
+                    } ?: 0
+                    (hwLevels[nearestIdx] / 100f).coerceIn(MIN_GAIN_DB, MAX_GAIN_DB)
+                }
+                else -> {
+                    val mapped = ((idx.toFloat() / TEN_BAND_FREQUENCIES_HZ.lastIndex) * hwLevels.lastIndex)
+                        .roundToInt().coerceIn(0, hwLevels.lastIndex)
+                    (hwLevels[mapped] / 100f).coerceIn(MIN_GAIN_DB, MAX_GAIN_DB)
+                }
+            }
+            val type = when (idx) {
+                0 -> EqFilterType.LOW_SHELF
+                TEN_BAND_FREQUENCIES_HZ.lastIndex -> EqFilterType.HIGH_SHELF
+                else -> EqFilterType.PEAK
+            }
+            ParametricEqBand(
+                id = idx,
+                freqHz = hz,
+                gainDb = (gain * 2f).roundToInt() / 2f,
+                q = if (type == EqFilterType.PEAK) 1.4f else 0.71f,
+                filterType = type,
+                channel = EqChannelTarget.ALL
+            )
+        }
+    }
+
+    private fun tenBandTemplate(name: String, gains: List<Float>): CustomEqPreset {
+        val bands = TEN_BAND_FREQUENCIES_HZ.mapIndexed { idx, hz ->
+            val type = when (idx) {
+                0 -> EqFilterType.LOW_SHELF
+                TEN_BAND_FREQUENCIES_HZ.lastIndex -> EqFilterType.HIGH_SHELF
+                else -> EqFilterType.PEAK
+            }
+            ParametricEqBand(
+                id = idx,
+                freqHz = hz,
+                gainDb = gains.getOrElse(idx) { 0f }.coerceIn(MIN_GAIN_DB, MAX_GAIN_DB),
+                q = if (type == EqFilterType.PEAK) 1.4f else 0.71f,
+                filterType = type,
+                channel = EqChannelTarget.ALL
+            )
+        }
+        return CustomEqPreset(name = name, bands = bands)
+    }
+
     fun studioTemplates(): List<CustomEqPreset> = listOf(
-        CustomEqPreset(
-            name = "Bass Punch",
-            bands = listOf(
-                ParametricEqBand(0, 55f, 5.5f, 0.75f, EqFilterType.LOW_SHELF),
-                ParametricEqBand(1, 140f, 2.5f, 1.4f, EqFilterType.PEAK),
-                ParametricEqBand(2, 480f, -1.5f, 1.2f, EqFilterType.PEAK),
-                ParametricEqBand(3, 3200f, 1.5f, 1.1f, EqFilterType.PEAK),
-                ParametricEqBand(4, 10000f, 2.0f, 0.71f, EqFilterType.HIGH_SHELF)
-            )
-        ),
-        CustomEqPreset(
-            name = "Vocal Air",
-            bands = listOf(
-                ParametricEqBand(0, 75f, -2.0f, 0.71f, EqFilterType.LOW_SHELF),
-                ParametricEqBand(1, 280f, -1.0f, 1.3f, EqFilterType.PEAK),
-                ParametricEqBand(2, 1800f, 3.0f, 1.1f, EqFilterType.PEAK),
-                ParametricEqBand(3, 4500f, 2.5f, 1.4f, EqFilterType.PEAK),
-                ParametricEqBand(4, 12000f, 4.0f, 0.71f, EqFilterType.HIGH_SHELF)
-            )
-        ),
-        CustomEqPreset(
-            name = "Warm Vinyl",
-            bands = listOf(
-                ParametricEqBand(0, 85f, 3.5f, 0.71f, EqFilterType.LOW_SHELF),
-                ParametricEqBand(1, 320f, 2.0f, 0.9f, EqFilterType.PEAK),
-                ParametricEqBand(2, 1500f, -0.5f, 1.1f, EqFilterType.PEAK),
-                ParametricEqBand(3, 4800f, -2.0f, 1.0f, EqFilterType.PEAK),
-                ParametricEqBand(4, 11000f, -3.5f, 0.71f, EqFilterType.HIGH_SHELF)
-            )
-        ),
-        CustomEqPreset(
-            name = "Bright Studio",
-            bands = listOf(
-                ParametricEqBand(0, 60f, 1.0f, 0.71f, EqFilterType.LOW_SHELF),
-                ParametricEqBand(1, 250f, -1.0f, 1.2f, EqFilterType.PEAK),
-                ParametricEqBand(2, 1200f, 0.5f, 1.0f, EqFilterType.PEAK),
-                ParametricEqBand(3, 4200f, 3.0f, 1.1f, EqFilterType.PEAK),
-                ParametricEqBand(4, 13000f, 4.5f, 0.71f, EqFilterType.HIGH_SHELF)
-            )
-        ),
-        CustomEqPreset(
-            name = "Acoustic",
-            bands = listOf(
-                ParametricEqBand(0, 80f, 2.0f, 0.71f, EqFilterType.LOW_SHELF),
-                ParametricEqBand(1, 300f, 1.0f, 1.1f, EqFilterType.PEAK),
-                ParametricEqBand(2, 1000f, -0.5f, 1.0f, EqFilterType.PEAK),
-                ParametricEqBand(3, 3500f, 2.5f, 1.2f, EqFilterType.PEAK),
-                ParametricEqBand(4, 10000f, 3.0f, 0.71f, EqFilterType.HIGH_SHELF)
-            )
-        ),
-        CustomEqPreset(
-            name = "Late Night",
-            bands = listOf(
-                ParametricEqBand(0, 70f, 3.0f, 0.71f, EqFilterType.LOW_SHELF),
-                ParametricEqBand(1, 260f, 0.5f, 1.0f, EqFilterType.PEAK),
-                ParametricEqBand(2, 1100f, -2.0f, 1.1f, EqFilterType.PEAK),
-                ParametricEqBand(3, 3800f, -2.5f, 1.0f, EqFilterType.PEAK),
-                ParametricEqBand(4, 12000f, -1.5f, 0.71f, EqFilterType.HIGH_SHELF)
-            )
-        ),
-        CustomEqPreset(
-            name = "Electronic",
-            bands = listOf(
-                ParametricEqBand(0, 50f, 6.0f, 0.8f, EqFilterType.LOW_SHELF),
-                ParametricEqBand(1, 180f, 2.0f, 1.3f, EqFilterType.PEAK),
-                ParametricEqBand(2, 800f, -2.5f, 1.1f, EqFilterType.PEAK),
-                ParametricEqBand(3, 4000f, 2.5f, 1.2f, EqFilterType.PEAK),
-                ParametricEqBand(4, 13000f, 4.5f, 0.71f, EqFilterType.HIGH_SHELF)
-            )
-        ),
-        CustomEqPreset(
-            name = "Podcast Voice",
-            bands = listOf(
-                ParametricEqBand(0, 85f, 0f, 0.71f, EqFilterType.HIGH_PASS),
-                ParametricEqBand(1, 220f, -1.5f, 1.4f, EqFilterType.PEAK),
-                ParametricEqBand(2, 1600f, 3.5f, 1.0f, EqFilterType.PEAK),
-                ParametricEqBand(3, 4500f, 2.0f, 1.3f, EqFilterType.PEAK),
-                ParametricEqBand(4, 11000f, -1.5f, 0.71f, EqFilterType.HIGH_SHELF)
-            )
-        ),
-        CustomEqPreset(
-            name = "Sub Cut",
-            bands = listOf(
-                ParametricEqBand(0, 110f, 0f, 0.71f, EqFilterType.HIGH_PASS),
-                ParametricEqBand(1, 300f, 0f, 1.0f, EqFilterType.PEAK),
-                ParametricEqBand(2, 1200f, 1.5f, 1.0f, EqFilterType.PEAK),
-                ParametricEqBand(3, 4000f, 2.0f, 1.2f, EqFilterType.PEAK),
-                ParametricEqBand(4, 12000f, 1.5f, 0.71f, EqFilterType.HIGH_SHELF)
-            )
-        ),
-        CustomEqPreset(
-            name = "Flat Studio",
-            bands = listOf(
-                ParametricEqBand(0, 60f, 0f, 0.71f, EqFilterType.LOW_SHELF),
-                ParametricEqBand(1, 230f, 0f, 1.2f, EqFilterType.PEAK),
-                ParametricEqBand(2, 910f, 0f, 1.2f, EqFilterType.PEAK),
-                ParametricEqBand(3, 3600f, 0f, 1.2f, EqFilterType.PEAK),
-                ParametricEqBand(4, 14000f, 0f, 0.71f, EqFilterType.HIGH_SHELF)
-            )
-        )
+        tenBandTemplate("Bass Punch", listOf(6.0f, 5.5f, 3.5f, 1.0f, -1.5f, -1.0f, 0.5f, 1.5f, 2.0f, 2.0f)),
+        tenBandTemplate("Vocal Air", listOf(-2.5f, -2.0f, -1.0f, 0.0f, 1.5f, 2.5f, 3.5f, 3.0f, 3.5f, 4.0f)),
+        tenBandTemplate("Warm Vinyl", listOf(3.0f, 3.5f, 2.5f, 2.0f, 1.0f, -0.5f, -1.0f, -2.0f, -3.0f, -3.5f)),
+        tenBandTemplate("Bright Studio", listOf(1.0f, 1.0f, 0.0f, -1.0f, -0.5f, 0.5f, 2.0f, 3.0f, 4.0f, 4.5f)),
+        tenBandTemplate("Acoustic", listOf(1.5f, 2.0f, 1.5f, 1.0f, 0.0f, -0.5f, 1.0f, 2.5f, 3.0f, 2.5f)),
+        tenBandTemplate("Late Night", listOf(3.5f, 3.0f, 1.5f, 0.5f, -1.0f, -2.0f, -2.5f, -2.5f, -2.0f, -1.5f)),
+        tenBandTemplate("Electronic", listOf(6.5f, 5.5f, 3.0f, 1.0f, -2.0f, -2.0f, 1.0f, 2.5f, 4.0f, 4.5f)),
+        tenBandTemplate("Podcast Voice", listOf(-6.0f, -4.0f, -2.0f, -1.0f, 1.0f, 3.0f, 3.5f, 2.0f, 0.0f, -1.5f)),
+        tenBandTemplate("Sub Cut", listOf(-10.0f, -6.0f, -2.0f, 0.0f, 0.5f, 1.5f, 2.0f, 2.0f, 1.5f, 1.5f)),
+        tenBandTemplate("Flat Studio", listOf(0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f))
     )
 
     fun encodePresetJson(preset: CustomEqPreset): String = jsonCodec.encodeToString(preset)
