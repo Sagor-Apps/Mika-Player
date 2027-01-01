@@ -2512,14 +2512,22 @@ class MusicRepository(
 
     @OptIn(coil.annotation.ExperimentalCoilApi::class)
     suspend fun clearCoilDiskCache(): Long = withContext(Dispatchers.IO) {
-        var freed = 0L
+        val coilDirBytesBefore = MikaPersistentCache.calculateCategorySizeBytes(
+            context,
+            MikaPersistentCache.CacheCategory.COIL_DISK
+        )
         val coilDiskCache = runCatching { context.applicationContext.imageLoader.diskCache }.getOrNull()
+        val coilReportedBefore = if (coilDiskCache != null) {
+            runCatching { coilDiskCache.size }.getOrDefault(0L)
+        } else 0L
+        var freed = maxOf(coilDirBytesBefore, coilReportedBefore)
         if (coilDiskCache != null) {
-            val diskSizeBefore = runCatching { coilDiskCache.size }.getOrDefault(0L)
             runCatching { coilDiskCache.clear() }
-            freed += diskSizeBefore
         }
-        freed += MikaPersistentCache.clearCategory(context, MikaPersistentCache.CacheCategory.COIL_DISK)
+        val remainingFreed = MikaPersistentCache.clearCategory(context, MikaPersistentCache.CacheCategory.COIL_DISK)
+        if (coilDirBytesBefore == 0L && coilReportedBefore == 0L) {
+            freed += remainingFreed
+        }
         val legacyCoil = File(context.cacheDir, "coil_image_cache")
         if (legacyCoil.exists()) {
             freed += legacyCoil.walkTopDown().filter { it.isFile }.sumOf { it.length() }
@@ -2530,6 +2538,7 @@ class MusicRepository(
 
     @OptIn(coil.annotation.ExperimentalCoilApi::class)
     suspend fun clearAllAppCaches(): Long {
+        val totalBefore = getTotalCacheSizeBytes()
         var freed = ArtworkManager.clearCache(context)
         dao.resetArtworkExtractionFlags()
         freed += WaveformExtractor.clearCache(context)
@@ -2543,7 +2552,8 @@ class MusicRepository(
                 legacyDir.deleteRecursively()
             }
         }
-        return freed
+        val totalAfter = getTotalCacheSizeBytes()
+        return maxOf(freed, (totalBefore - totalAfter).coerceAtLeast(0L))
     }
 
     suspend fun getTotalCacheSizeBytes(): Long {

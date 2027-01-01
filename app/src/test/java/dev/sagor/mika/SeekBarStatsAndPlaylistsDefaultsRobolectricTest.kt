@@ -34,7 +34,7 @@ import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
-class RecentUpdatesRobolectricTest {
+class SeekBarStatsAndPlaylistsDefaultsRobolectricTest {
 
     @get:Rule
     val composeRule = createComposeRule()
@@ -75,7 +75,7 @@ class RecentUpdatesRobolectricTest {
     fun `live flow waveform is removed and live waveform toggle stays disabled`() = runBlocking {
         assertFalse(SeekBarStyle.entries.any { it.name == "LIVE_FLOW_WAVEFORM" })
         assertEquals(
-            setOf("SLEEK_CAPSULE", "WAVEFORM_BARS", "REAL_WAVEFORM", "WAVY_PULSE", "MINIMAL_GLOW"),
+            setOf("SLEEK_CAPSULE", "WAVEFORM_BARS", "REAL_WAVEFORM", "WAVY_PULSE", "MINIMAL_GLOW", "FLAT_CAPSULE"),
             SeekBarStyle.entries.map { it.name }.toSet()
         )
         val context = ApplicationProvider.getApplicationContext<Context>()

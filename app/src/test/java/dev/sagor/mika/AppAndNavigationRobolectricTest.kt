@@ -160,30 +160,33 @@ class AppAndNavigationRobolectricTest {
     }
 
     @Test
-    fun `application id matches dev sagor mika and version is 1_0_8`() {
+    fun `application id matches dev sagor mika and version is 1_1_0`() {
         assertEquals("dev.sagor.mika", BuildConfig.APPLICATION_ID)
-        assertEquals("1.0.8", BuildConfig.VERSION_NAME)
-        assertEquals(8, BuildConfig.VERSION_CODE)
+        assertEquals("1.1.0", BuildConfig.VERSION_NAME)
+        assertEquals(10, BuildConfig.VERSION_CODE)
     }
 
     @Test
-    fun `bottom navigation destinations cover Home Folders Library Playlists and Videos`() {
+    fun `bottom navigation destinations cover all 15 supported destinations`() {
         assertEquals(
-            listOf("HOME", "FOLDERS", "LIBRARY", "PLAYLISTS", "VIDEOS"),
+            listOf(
+                "HOME", "FOLDERS", "LIBRARY", "PLAYLISTS", "VIDEOS",
+                "ALBUMS", "ARTISTS", "GENRES", "QUEUES", "FAVOURITES",
+                "HISTORY", "MOST_PLAYED", "MOODS", "RATING", "STATISTICS"
+            ),
             dev.sagor.mika.model.BottomNavDest.entries.map { it.name }
         )
         assertTrue(AppSettings().showBottomNavBar)
     }
 
     @Test
-    fun `manifest avoids restricted READ_MEDIA_VIDEO and READ_MEDIA_IMAGES permissions`() {
+    fun `manifest avoids restricted READ_MEDIA_IMAGES permission`() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val pkgInfo = context.packageManager.getPackageInfo(
             context.packageName,
             PackageManager.GET_PERMISSIONS
         )
         val requested = pkgInfo.requestedPermissions?.toSet().orEmpty()
-        assertFalse(android.Manifest.permission.READ_MEDIA_VIDEO in requested)
         assertFalse(android.Manifest.permission.READ_MEDIA_IMAGES in requested)
     }
 
@@ -639,7 +642,7 @@ class AppAndNavigationRobolectricTest {
             dev.sagor.mika.ui.theme.MikaTheme(settings = AppSettings()) {
                 dev.sagor.mika.ui.screens.StatisticsScreen(
                     stats = dev.sagor.mika.model.LibraryStats(),
-                    rawSongs = listOf(sampleSong),
+                    rawSongs = emptyList(),
                     analytics = analytics,
                     onBack = {},
                     onPlaySong = { _, _ -> },

@@ -228,6 +228,7 @@ class BackgroundPlaybackSettingsRobolectricTest {
         }
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("test_miniplayer").performTouchInput { swipeDown() }
+        composeTestRule.mainClock.advanceTimeBy(400)
         composeTestRule.waitForIdle()
         assertEquals(1, dismissCount)
     }
@@ -341,7 +342,7 @@ class BackgroundPlaybackSettingsRobolectricTest {
         assertFalse(settingsState.value.autoPlayOnNextPrevious)
 
         // Idle timer stepper & input
-        composeTestRule.onNodeWithText("30 min").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithTag("auto_kill_idle_value", useUnmergedTree = true).performScrollTo().assertIsDisplayed()
         composeTestRule.onNodeWithTag("auto_kill_idle_plus").performScrollTo().performClick()
         assertEquals(31, settingsState.value.autoKillIdleMinutes)
 

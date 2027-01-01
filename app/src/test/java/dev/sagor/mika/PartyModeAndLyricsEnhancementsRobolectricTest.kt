@@ -28,7 +28,7 @@ import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36], qualifiers = "w411dp-h915dp")
-class MikaDec23UpdatesRobolectricTest {
+class PartyModeAndLyricsEnhancementsRobolectricTest {
 
     @get:Rule
     val composeRule = createComposeRule()

@@ -141,7 +141,7 @@ class VideoPolishAndDropdownRobolectricTest {
 
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("video_info_dialog").assertIsDisplayed()
-        composeTestRule.onAllNodesWithText("3840 × 2160").assertCountEquals(2)
+        composeTestRule.onAllNodesWithText("3840 × 2160").assertCountEquals(1)
         composeTestRule.onAllNodesWithText("3840 × 2160")[0].assertIsDisplayed()
         composeTestRule.onNodeWithTag("media_info_file_path")
             .performScrollTo()

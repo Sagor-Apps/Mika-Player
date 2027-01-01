@@ -43,7 +43,7 @@ import java.nio.charset.StandardCharsets
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
-class MikaThreePhaseOverhaulRobolectricTest {
+class ArtworkExtractionMetadataAndTrashMigrationRobolectricTest {
 
     private lateinit var context: Context
     private lateinit var tempDir: File

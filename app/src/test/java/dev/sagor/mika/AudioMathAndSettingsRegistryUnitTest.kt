@@ -16,7 +16,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-class MikaPart2BatchFixesUnitTest {
+class AudioMathAndSettingsRegistryUnitTest {
 
     @Test
     fun `default font and app icon scales are 0_90`() {

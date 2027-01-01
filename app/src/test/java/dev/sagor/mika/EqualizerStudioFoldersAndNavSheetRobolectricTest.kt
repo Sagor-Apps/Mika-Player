@@ -30,7 +30,7 @@ import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36], qualifiers = "w411dp-h915dp")
-class MikaDec21FeaturesRobolectricTest {
+class EqualizerStudioFoldersAndNavSheetRobolectricTest {
 
     @get:Rule
     val composeRule = createComposeRule()

@@ -25,7 +25,7 @@ import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
-class MikaSixFixesRobolectricTest {
+class VolumeThemeAndSearchBarRobolectricTest {
 
     @get:Rule
     val composeRule = createComposeRule()
@@ -53,7 +53,7 @@ class MikaSixFixesRobolectricTest {
     @Test
     fun themePage_showsSystemTopRowAndAmoledInSecondRow_andRoutesColorPickerToCustomColor() {
         var currentSettings by mutableStateOf(AppSettings(themeMode = ThemeMode.SYSTEM, usePitchBlack = false))
-        var customPickerToggled = false
+        var lightColorPickerOpened = false
 
         composeRule.setContent {
             MaterialTheme {
@@ -64,8 +64,8 @@ class MikaSixFixesRobolectricTest {
                         accent = accent,
                         activeHighlightKey = null,
                         showCustomColorPicker = false,
-                        onToggleCustomColorPicker = { customPickerToggled = true },
-                        onShowCustomColorPicker = { customPickerToggled = true },
+                        onToggleCustomColorPicker = { lightColorPickerOpened = true },
+                        onShowCustomColorPicker = { lightColorPickerOpened = true },
                         onSetThemeMode = { currentSettings = currentSettings.copy(themeMode = it) },
                         onSetAccentColor = {},
                         onSetCustomAccentColor = {},
@@ -75,7 +75,7 @@ class MikaSixFixesRobolectricTest {
                         onSetPickColorsFromWallpaper = {},
                         onSetForceMiniPlayerTrackColors = {},
                         onSetUsePitchBlack = { currentSettings = currentSettings.copy(usePitchBlack = it) },
-                        onOpenLightColorPicker = {},
+                        onOpenLightColorPicker = { lightColorPickerOpened = true },
                         onOpenDarkColorPicker = {},
                         onSetApplyColorOnApp = {},
                         onSetApplyColorOnPlayer = {},
@@ -103,11 +103,11 @@ class MikaSixFixesRobolectricTest {
         assertEquals(ThemeMode.DARK, currentSettings.themeMode)
         assertEquals(false, currentSettings.usePitchBlack)
 
-        composeRule.onNodeWithTag("toggle_custom_color_picker")
+        composeRule.onNodeWithTag("default_light_color_row")
             .performScrollTo()
             .performClick()
         composeRule.waitForIdle()
-        assertTrue(customPickerToggled)
+        assertTrue(lightColorPickerOpened)
     }
 
     @Test

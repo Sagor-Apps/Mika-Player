@@ -24,7 +24,7 @@ import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [33])
-class MikaDec24RadioAndPolishTest {
+class RadioBrowserAndDatabaseTest {
 
     @Test
     fun radioBrowserApi_parseStationsJson_filtersInvalidAndDeduplicatesUrls() {

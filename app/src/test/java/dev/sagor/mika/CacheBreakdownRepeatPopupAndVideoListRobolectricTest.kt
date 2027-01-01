@@ -50,7 +50,7 @@ import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
-class MikaSection678RobolectricTest {
+class CacheBreakdownRepeatPopupAndVideoListRobolectricTest {
 
     @get:Rule
     val composeTestRule = createComposeRule()
@@ -219,6 +219,7 @@ class MikaSection678RobolectricTest {
         }
         composeTestRule.waitForIdle()
 
+        composeTestRule.onNodeWithTag("settings_category_detail").performScrollToNode(hasTestTag("cache_viewer_card"))
         composeTestRule.onNodeWithTag("cache_viewer_total").performScrollTo().assertIsDisplayed()
         listOf(
             "cache_row_artwork",
@@ -616,6 +617,7 @@ class MikaSection678RobolectricTest {
         )
         var pickedRepeatMore = 0
 
+        composeTestRule.mainClock.autoAdvance = false
         composeTestRule.setContent {
             MikaTheme(settings = AppSettings()) {
                 dev.sagor.mika.ui.screens.FullPlayerScreen(
@@ -655,11 +657,13 @@ class MikaSection678RobolectricTest {
                 )
             }
         }
-        composeTestRule.waitForIdle()
+        composeTestRule.mainClock.advanceTimeBy(120)
+        repeat(2) { composeTestRule.mainClock.advanceTimeByFrame() }
         composeTestRule.onNodeWithTag("full_player_play_mode").performTouchInput {
             longClick()
         }
-        composeTestRule.waitForIdle()
+        composeTestRule.mainClock.advanceTimeBy(600)
+        repeat(3) { composeTestRule.mainClock.advanceTimeByFrame() }
 
         composeTestRule.onNodeWithTag("repeat_popup_menu").assertIsDisplayed()
         composeTestRule.onNodeWithTag("repeat_option_stop_last").assertIsDisplayed()
@@ -677,9 +681,11 @@ class MikaSection678RobolectricTest {
         composeTestRule.onNodeWithText("5×", useUnmergedTree = true).assertDoesNotExist()
         composeTestRule.onNodeWithText("10×", useUnmergedTree = true).assertDoesNotExist()
         composeTestRule.onNodeWithTag("repeat_more_increment").performClick()
-        composeTestRule.waitForIdle()
+        composeTestRule.mainClock.advanceTimeBy(120)
+        repeat(2) { composeTestRule.mainClock.advanceTimeByFrame() }
         composeTestRule.onNodeWithTag("repeat_option_more_times").performClick()
-        composeTestRule.waitForIdle()
+        composeTestRule.mainClock.advanceTimeBy(120)
+        repeat(2) { composeTestRule.mainClock.advanceTimeByFrame() }
         assertEquals(2, pickedRepeatMore)
     }
 

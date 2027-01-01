@@ -475,9 +475,11 @@ class VideoFeaturesAndGesturesRobolectricTest {
         }
         composeTestRule.waitForIdle()
 
-        composeTestRule.onNodeWithTag("videos_tab_0").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("videos_tab_1").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("videos_tab_2").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("videos_view_mode_toggle").assertIsDisplayed().performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("videos_view_mode_grid").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("videos_view_mode_grid").performClick()
+        composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("videos_count_label").assertIsDisplayed()
         composeTestRule.onNodeWithTag("video_progress_v_watched").assertIsDisplayed()
         composeTestRule.onNodeWithTag("video_progress_v_fresh").assertDoesNotExist()

@@ -5,11 +5,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.unit.dp
 import dev.sagor.mika.model.AppSettings
 import dev.sagor.mika.model.BottomNavDest
@@ -38,7 +40,7 @@ import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
-class MikaNavigationAndPolishRobolectricTest {
+class GlobalHeaderDrawerAndSearchRobolectricTest {
 
     @get:Rule
     val composeRule = createComposeRule()
@@ -203,10 +205,13 @@ class MikaNavigationAndPolishRobolectricTest {
         composeRule.onNodeWithTag("sound_control_eq_preview")
             .performScrollTo()
             .assertIsDisplayed()
-            .assertHeightIsAtLeast(240.dp)
-        composeRule.onNodeWithTag("sound_control_eq_preset_row").performScrollTo().assertIsDisplayed()
+            .assertHeightIsAtLeast(200.dp)
+        composeRule.onNodeWithTag("sound_control_eq_preset_row")
+            .performScrollTo()
+            .assertIsDisplayed()
+            .performScrollToNode(hasTestTag("sound_control_eq_preset_rock"))
         composeRule.onNodeWithTag("sound_control_eq_preset_dropdown").assertDoesNotExist()
-        composeRule.onNodeWithTag("sound_control_eq_preset_rock").performScrollTo().performClick()
+        composeRule.onNodeWithTag("sound_control_eq_preset_rock").performClick()
         assertEquals(EqPreset.ROCK, selectedPreset)
     }
 

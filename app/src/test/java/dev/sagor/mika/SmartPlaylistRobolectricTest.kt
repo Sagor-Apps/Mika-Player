@@ -690,7 +690,8 @@ class SmartPlaylistRobolectricTest {
                 MikaDatabase.MIGRATION_12_13,
                 MikaDatabase.MIGRATION_13_14,
                 MikaDatabase.MIGRATION_14_15,
-                MikaDatabase.MIGRATION_15_16
+                MikaDatabase.MIGRATION_15_16,
+                MikaDatabase.MIGRATION_16_17
             )
             .allowMainThreadQueries()
             .build()
@@ -755,7 +756,7 @@ class SmartPlaylistRobolectricTest {
         }
         composeTestRule.waitForIdle()
 
-        composeTestRule.onNodeWithTag("smart_builder_live_count").assertTextContains("13 Tracks")
+        composeTestRule.onNodeWithTag("smart_builder_live_count", useUnmergedTree = true).assertTextContains("Preview 13 tracks")
         composeTestRule.onNodeWithTag("smart_group_match_any").performClick()
         composeTestRule.waitForIdle()
         assertEquals(MatchType.ANY, currentDraft.groupMatchType)
@@ -766,6 +767,9 @@ class SmartPlaylistRobolectricTest {
 
         // Open Rule Editor on first group
         composeTestRule.onNodeWithTag("add_rule_btn_0").performScrollTo().performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("smart_rule_field_picker_page").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("rule_field_option_DATE_ADDED").performClick()
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("smart_rule_editor_sheet").assertIsDisplayed()
         composeTestRule.onNodeWithTag("rule_editor_save").performScrollTo().performClick()
@@ -968,7 +972,7 @@ class SmartPlaylistRobolectricTest {
         factory.create(config).writableDatabase.close()
 
         val roomDb = Room.databaseBuilder(context, MikaDatabase::class.java, dbName)
-            .addMigrations(MikaDatabase.MIGRATION_14_15, MikaDatabase.MIGRATION_15_16)
+            .addMigrations(MikaDatabase.MIGRATION_14_15, MikaDatabase.MIGRATION_15_16, MikaDatabase.MIGRATION_16_17)
             .allowMainThreadQueries()
             .build()
         try {
@@ -1088,10 +1092,10 @@ class SmartPlaylistRobolectricTest {
         }
         composeTestRule.waitForIdle()
 
-        // Typing a duplicate name (case-insensitive) shows Bangla error and disables save
+        // Typing a duplicate name (case-insensitive) shows error and disables save
         composeTestRule.onNodeWithTag("smart_playlist_name_input").performScrollTo().performTextReplacement("existing rules")
         composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithText("এই নামে প্লেলিস্ট আগেই আছে").assertIsDisplayed()
+        composeTestRule.onNodeWithText("A playlist with this name already exists").assertIsDisplayed()
         composeTestRule.onNodeWithTag("smart_builder_save").assertIsNotEnabled()
 
         // Change to unique name -> save enabled -> clicking triggers duplicate-rule confirmation
@@ -1099,10 +1103,10 @@ class SmartPlaylistRobolectricTest {
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("smart_builder_save").performScrollTo().assertIsEnabled().performClick()
         composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithText("একই নিয়মের প্লেলিস্ট আগেই আছে। তবুও তৈরি করবেন?").assertIsDisplayed()
+        composeTestRule.onNodeWithText("A smart playlist with the same rules already exists. Create it anyway?").assertIsDisplayed()
         assertEquals(0, saveCount)
 
-        composeTestRule.onNodeWithText("তবুও তৈরি করো").performClick()
+        composeTestRule.onNodeWithText("Create Anyway").performClick()
         composeTestRule.waitForIdle()
         assertEquals(1, saveCount)
     }

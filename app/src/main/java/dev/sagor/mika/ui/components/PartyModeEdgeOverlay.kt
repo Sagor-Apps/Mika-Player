@@ -73,7 +73,7 @@ fun PartyModeEdgeOverlay(
     spectrumFlow: StateFlow<FloatArray> = AudioSpectrumAnalyzer.bandsFlow,
     modifier: Modifier = Modifier
 ) {
-    if (!enabled) return
+    if (!enabled || !isPlaying) return
     val mikaColors = LocalMikaColors.current
     val paletteColors = remember(colorPreset, mikaColors.playerAccent, mikaColors.playerAccentSecondary) {
         resolvePartyPresetColors(
@@ -102,7 +102,7 @@ fun PartyModeEdgeOverlay(
     var breathPhase by remember { mutableFloatStateOf(0f) }
     var smoothedEnergy by remember { mutableFloatStateOf(0f) }
 
-    val shouldAnimate = isPlaying || edgeColorsSwitching || rotationEnabled || pulseEnabled
+    val shouldAnimate = isPlaying && (edgeColorsSwitching || rotationEnabled || pulseEnabled)
     LaunchedEffect(shouldAnimate, safeSpeed) {
         if (!shouldAnimate) return@LaunchedEffect
         var lastNanos = 0L

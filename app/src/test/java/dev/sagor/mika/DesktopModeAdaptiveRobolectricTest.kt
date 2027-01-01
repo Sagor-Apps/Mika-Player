@@ -235,6 +235,7 @@ class DesktopModeAdaptiveRobolectricTest {
         var nextClicked = false
         var prevClicked = false
 
+        composeTestRule.mainClock.autoAdvance = false
         composeTestRule.setContent {
             MikaTheme(settings = AppSettings()) {
                 // Tight Medium landscape pane equivalent (~38% of 564dp = 214dp wide, 360dp tall)
@@ -308,7 +309,8 @@ class DesktopModeAdaptiveRobolectricTest {
             }
         }
 
-        composeTestRule.waitForIdle()
+        composeTestRule.mainClock.advanceTimeBy(120)
+        repeat(3) { composeTestRule.mainClock.advanceTimeByFrame() }
         composeTestRule.onNodeWithTag("desktop_now_playing_player").assertIsDisplayed()
         composeTestRule.onNodeWithTag("desktop_player_expand").assertIsDisplayed()
         composeTestRule.onNodeWithTag("full_player_artwork").assertIsDisplayed()
@@ -319,17 +321,16 @@ class DesktopModeAdaptiveRobolectricTest {
         composeTestRule.onNodeWithTag("full_player_prev").assertIsDisplayed().performClick()
         composeTestRule.onNodeWithTag("full_player_favorite").assertIsDisplayed().performClick()
         composeTestRule.onNodeWithTag("full_player_sound_control").assertIsDisplayed().performClick()
+        composeTestRule.mainClock.advanceTimeBy(450)
+        repeat(2) { composeTestRule.mainClock.advanceTimeByFrame() }
         composeTestRule.onNodeWithTag("desktop_player_expand").performClick()
 
-        composeTestRule.mainClock.autoAdvance = false
         composeTestRule.onNodeWithTag("full_player_play_pause").assertIsDisplayed().performClick()
         composeTestRule.mainClock.advanceTimeBy(100)
         assertTrue(isPlaying)
         composeTestRule.onNodeWithTag("full_player_play_pause").performClick()
         composeTestRule.mainClock.advanceTimeBy(100)
         assertFalse(isPlaying)
-        composeTestRule.mainClock.autoAdvance = true
-        composeTestRule.waitForIdle()
 
         assertTrue(isFavorite)
         assertTrue(nextClicked)
@@ -341,6 +342,7 @@ class DesktopModeAdaptiveRobolectricTest {
     @Test
     fun desktopNowPlayingPaneShowsDurationSkipTimestampsOnTabletPane() {
         val song = sampleSong(id = 202L, title = "Tablet Symphony")
+        composeTestRule.mainClock.autoAdvance = false
         composeTestRule.setContent {
             MikaTheme(settings = AppSettings()) {
                 Box(modifier = Modifier.size(width = 360.dp, height = 700.dp)) {
@@ -413,7 +415,8 @@ class DesktopModeAdaptiveRobolectricTest {
             }
         }
 
-        composeTestRule.waitForIdle()
+        composeTestRule.mainClock.advanceTimeBy(120)
+        repeat(3) { composeTestRule.mainClock.advanceTimeByFrame() }
         composeTestRule.onNodeWithTag("desktop_now_playing_player").assertIsDisplayed()
         composeTestRule.onNodeWithTag("full_player_artwork").assertIsDisplayed()
         composeTestRule.onNodeWithText("1:05").assertIsDisplayed()
@@ -429,6 +432,7 @@ class DesktopModeAdaptiveRobolectricTest {
         val song = sampleSong(id = 77L, title = "Adaptive Continuity")
         var isPlaying by mutableStateOf(false)
 
+        composeTestRule.mainClock.autoAdvance = false
         composeTestRule.setContent {
             MikaTheme(settings = AppSettings()) {
                 BoxWithConstraints(
@@ -539,16 +543,22 @@ class DesktopModeAdaptiveRobolectricTest {
         }
 
         // 1. Compact portrait (< 600dp)
-        composeTestRule.waitForIdle()
+        composeTestRule.mainClock.advanceTimeBy(120)
+        repeat(2) { composeTestRule.mainClock.advanceTimeByFrame() }
         composeTestRule.onNodeWithTag("compact_content_pane").assertIsDisplayed()
         composeTestRule.onNodeWithTag("desktop_navigation_rail").assertDoesNotExist()
         composeTestRule.onNodeWithTag("desktop_now_playing_pane").assertDoesNotExist()
         composeTestRule.onNodeWithText("Dest:LIBRARY:Counter:42").assertIsDisplayed()
 
         // 2. Unfold / rotate to Medium (640 x 400) -> Desktop Mode activates, state preserved
-        containerWidthDp = 640.dp
-        containerHeightDp = 400.dp
-        composeTestRule.waitForIdle()
+        composeTestRule.runOnUiThread {
+            containerWidthDp = 640.dp
+            containerHeightDp = 400.dp
+        }
+        androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications()
+        composeTestRule.mainClock.advanceTimeByFrame()
+        composeTestRule.mainClock.advanceTimeBy(160)
+        repeat(4) { composeTestRule.mainClock.advanceTimeByFrame() }
         composeTestRule.onNodeWithTag("desktop_navigation_rail").assertIsDisplayed()
         composeTestRule.onNodeWithTag("desktop_content_pane").assertIsDisplayed()
         composeTestRule.onNodeWithTag("desktop_now_playing_pane").assertIsDisplayed()
@@ -556,33 +566,40 @@ class DesktopModeAdaptiveRobolectricTest {
 
         // Switch route via rail and toggle playback on docked player
         composeTestRule.onNodeWithTag("desktop_rail_folders").performClick()
-        composeTestRule.waitForIdle()
+        composeTestRule.mainClock.advanceTimeBy(120)
+        repeat(2) { composeTestRule.mainClock.advanceTimeByFrame() }
         assertEquals(BottomNavDest.FOLDERS, selectedDest)
 
-        // Control infinite playback animation clock explicitly after toggling play -> true
-        composeTestRule.mainClock.autoAdvance = false
+        // Control playback animation clock explicitly after toggling play -> true
         composeTestRule.onNodeWithTag("full_player_play_pause").performClick()
         composeTestRule.mainClock.advanceTimeBy(100)
         assertTrue(isPlaying)
-        // Pause again before re-enabling autoAdvance so waitForIdle settles
         composeTestRule.onNodeWithTag("full_player_play_pause").performClick()
         composeTestRule.mainClock.advanceTimeBy(100)
         assertFalse(isPlaying)
-        composeTestRule.mainClock.autoAdvance = true
-        composeTestRule.waitForIdle()
 
         // 3. Resize to Expanded tablet (1100 x 720) -> Desktop Mode remains active cleanly
-        containerWidthDp = 1100.dp
-        containerHeightDp = 720.dp
-        composeTestRule.waitForIdle()
+        composeTestRule.runOnUiThread {
+            containerWidthDp = 1100.dp
+            containerHeightDp = 720.dp
+        }
+        androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications()
+        composeTestRule.mainClock.advanceTimeByFrame()
+        composeTestRule.mainClock.advanceTimeBy(160)
+        repeat(3) { composeTestRule.mainClock.advanceTimeByFrame() }
         composeTestRule.onNodeWithTag("desktop_navigation_rail").assertIsDisplayed()
         composeTestRule.onNodeWithTag("desktop_now_playing_pane").assertIsDisplayed()
         composeTestRule.onNodeWithText("Dest:FOLDERS:Counter:42").assertIsDisplayed()
 
         // 4. Fold / rotate back to Compact (390 x 800) -> Compact returns, state still preserved
-        containerWidthDp = 390.dp
-        containerHeightDp = 800.dp
-        composeTestRule.waitForIdle()
+        composeTestRule.runOnUiThread {
+            containerWidthDp = 390.dp
+            containerHeightDp = 800.dp
+        }
+        androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications()
+        composeTestRule.mainClock.advanceTimeByFrame()
+        composeTestRule.mainClock.advanceTimeBy(160)
+        repeat(3) { composeTestRule.mainClock.advanceTimeByFrame() }
         composeTestRule.onNodeWithTag("compact_content_pane").assertIsDisplayed()
         composeTestRule.onNodeWithTag("desktop_navigation_rail").assertDoesNotExist()
         composeTestRule.onNodeWithTag("desktop_now_playing_pane").assertDoesNotExist()

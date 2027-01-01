@@ -48,7 +48,7 @@ import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36], qualifiers = "w411dp-h915dp")
-class MikaEightItemFixesRobolectricTest {
+class FolderMergeAndQueueOptionsRobolectricTest {
 
     @get:Rule
     val composeRule = createComposeRule()

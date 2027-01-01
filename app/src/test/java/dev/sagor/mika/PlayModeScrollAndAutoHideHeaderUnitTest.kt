@@ -11,7 +11,7 @@ import dev.sagor.mika.ui.components.MikaScrollPositionStore
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-class MikaPart1BatchFixesUnitTest {
+class PlayModeScrollAndAutoHideHeaderUnitTest {
 
     @Test
     fun resolvedPlayMode_syncsShuffleEvenWhenRepeatIsOff() {

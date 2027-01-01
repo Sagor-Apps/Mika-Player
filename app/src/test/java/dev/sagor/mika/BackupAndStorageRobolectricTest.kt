@@ -732,7 +732,7 @@ class BackupAndStorageRobolectricTest {
         val journalBefore = File(coilDir, "journal").exists()
 
         val freed = repository.clearAllAppCaches()
-        assertTrue(freed >= sizeBefore)
+        assertTrue("Expected freed ($freed) >= sizeBefore ($sizeBefore)", freed >= sizeBefore)
         assertEquals(0L, repository.getTotalCacheSizeBytes())
         if (journalBefore) {
             assertTrue(File(coilDir, "journal").exists())
@@ -910,7 +910,7 @@ class BackupAndStorageRobolectricTest {
                   "accentColorId": "rose_coral",
                   "enabledTabs": [],
                   "defaultTab": "GENRES",
-                  "hiddenBottomNavItems": ["HOME", "FOLDERS", "LIBRARY", "PLAYLISTS", "VIDEOS"],
+                  "hiddenBottomNavItems": [${dev.sagor.mika.model.BottomNavDest.entries.joinToString(", ") { "\"${it.name}\"" }}],
                   "homeSectionOrder": [],
                   "hiddenHomeSections": ["QUICK_ACCESS", "MIXES", "RECENT_LISTENS", "RECENTLY_ADDED", "RANDOM_SONGS", "UNPLAYED_SONGS", "MOST_PLAYED", "TOP_ARTISTS", "TOP_ALBUMS", "MOOD_MIXES", "RATED_TRACKS", "PLAYLISTS", "FAVORITES", "VIDEOS"],
                   "fontScale": 99.0,
@@ -1027,6 +1027,7 @@ class BackupAndStorageRobolectricTest {
         }
         composeTestRule.waitForIdle()
 
+        composeTestRule.onNodeWithTag("settings_category_detail").performScrollToNode(hasTestTag("cache_viewer_card"))
         composeTestRule.onNodeWithTag("cache_viewer_card").assertIsDisplayed()
         composeTestRule.onNodeWithTag("cache_viewer_total").performScrollTo().assertIsDisplayed()
         composeTestRule.onNodeWithTag("cache_row_artwork").performScrollTo().assertIsDisplayed()

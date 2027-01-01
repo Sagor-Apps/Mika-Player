@@ -42,7 +42,7 @@ import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36], qualifiers = "w411dp-h891dp")
-class MikaSessionFixesRobolectricTest {
+class QuickActionsListeningClockAndTileStyleRobolectricTest {
 
     @get:Rule
     val composeTestRule = createComposeRule()
@@ -94,6 +94,7 @@ class MikaSessionFixesRobolectricTest {
         var moodOpenedFromLongPress = false
         var favoriteToggled = false
 
+        composeTestRule.mainClock.autoAdvance = false
         composeTestRule.setContent {
             MikaTheme(settings = AppSettings(themeMode = ThemeMode.DARK)) {
                 Box(modifier = Modifier.fillMaxSize()) {
@@ -135,21 +136,27 @@ class MikaSessionFixesRobolectricTest {
             }
         }
 
-        composeTestRule.waitForIdle()
+        composeTestRule.mainClock.advanceTimeBy(120)
+        repeat(2) { composeTestRule.mainClock.advanceTimeByFrame() }
         composeTestRule.onNodeWithTag("full_player_quick_speed").assertDoesNotExist()
         composeTestRule.onNodeWithTag("full_player_quick_mood").assertIsDisplayed()
         composeTestRule.onNodeWithTag("full_player_quick_sound_control").assertIsDisplayed().performClick()
+        composeTestRule.mainClock.advanceTimeBy(450)
+        repeat(2) { composeTestRule.mainClock.advanceTimeByFrame() }
         assertTrue(soundControlOpened)
 
         composeTestRule.onNodeWithTag("full_player_quick_sleep_timer").assertIsDisplayed().performClick()
-        composeTestRule.waitForIdle()
+        composeTestRule.mainClock.advanceTimeBy(120)
+        repeat(2) { composeTestRule.mainClock.advanceTimeByFrame() }
 
         composeTestRule.onNodeWithTag("full_player_favorite").performTouchInput { longClick() }
-        composeTestRule.waitForIdle()
+        composeTestRule.mainClock.advanceTimeBy(600)
+        repeat(3) { composeTestRule.mainClock.advanceTimeByFrame() }
         assertTrue(moodOpenedFromLongPress)
 
         composeTestRule.onNodeWithTag("full_player_favorite").performClick()
-        composeTestRule.waitForIdle()
+        composeTestRule.mainClock.advanceTimeBy(120)
+        repeat(2) { composeTestRule.mainClock.advanceTimeByFrame() }
         assertTrue(favoriteToggled)
     }
 

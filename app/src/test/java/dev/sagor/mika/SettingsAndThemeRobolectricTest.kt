@@ -150,7 +150,7 @@ class SettingsAndThemeRobolectricTest {
         assertEquals(0.90f, settings.fontScale, 0.001f)
         assertEquals(0.90f, settings.appIconScale, 0.001f)
         assertEquals(12, settings.cornerRadiusDp)
-        assertEquals(dev.sagor.mika.model.SeekBarStyle.SLEEK_CAPSULE, settings.seekBarStyle)
+        assertEquals(dev.sagor.mika.model.SeekBarStyle.REAL_WAVEFORM, settings.seekBarStyle)
         assertEquals(dev.sagor.mika.model.PlaybackIconStyle.BROKEN, settings.playbackIconStyle)
         assertEquals(dev.sagor.mika.model.TabTapAction.SCROLL_TOP, settings.tabTapAction)
         assertEquals(dev.sagor.mika.model.TabLongPressAction.CUSTOMIZE_TABS, settings.tabLongPressAction)
@@ -160,8 +160,8 @@ class SettingsAndThemeRobolectricTest {
         assertFalse(settings.includeVideosInLibrary)
         assertTrue(settings.queueSwipeEnabled)
         assertEquals(dev.sagor.mika.model.WidgetThemeMode.SYSTEM, settings.widgetConfig.theme)
-        assertEquals("Internal Storage/Mika/Backups", settings.backupLocationLabel)
-        assertEquals(dev.sagor.mika.model.BottomNavStyle.CAPSULE_DOCK, settings.bottomNavStyle)
+        assertEquals("Internal Storage/Mika Player/Backups", settings.backupLocationLabel)
+        assertEquals(dev.sagor.mika.model.BottomNavStyle.CLASSIC_BAR, settings.bottomNavStyle)
         assertTrue(settings.showBottomNavBar)
         assertFalse(settings.previousButtonReplays)
         assertFalse(settings.showActualArtworkInLists)
@@ -293,7 +293,7 @@ class SettingsAndThemeRobolectricTest {
         assertEquals("Mika Dark", dev.sagor.mika.model.AppIconPreset.BLACK.label)
         assertEquals("Ice Line", dev.sagor.mika.model.AppIconPreset.MI.label)
         assertEquals("Mika Violet", dev.sagor.mika.model.AppIconPreset.HEADPHONE_M.label)
-        assertEquals(6, dev.sagor.mika.model.AppIconPreset.entries.size)
+        assertEquals(13, dev.sagor.mika.model.AppIconPreset.entries.size)
         assertFalse(dev.sagor.mika.model.AppIconPreset.entries.any { it.name == "BLUE" })
 
         val defaults = AppSettings()
@@ -391,17 +391,17 @@ class SettingsAndThemeRobolectricTest {
         composeTestRule.waitForIdle()
 
         composeTestRule.onNodeWithTag("settings_search_page").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("settings_search_input").performTextInput("Library Top Tab Style")
+        composeTestRule.onNodeWithTag("settings_search_input").performTextInput("Navigation Tabs Mode")
         composeTestRule.waitForIdle()
 
-        composeTestRule.onNodeWithTag("settings_search_result_library_top_tab_style").performClick()
+        composeTestRule.onNodeWithTag("settings_search_result_navigation_tabs_mode").performClick()
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("settings_category_detail").assertIsDisplayed()
     }
 
     @Test
     fun `song tile styles persist in datastore backup and render across all variants`() = runBlocking {
-        assertEquals(5, SongTileStyle.entries.size)
+        assertEquals(6, SongTileStyle.entries.size)
         assertEquals(SongTileStyle.CLASSIC_ROW, AppSettings().songTileStyle)
 
         val context = ApplicationProvider.getApplicationContext<Context>()
@@ -850,7 +850,7 @@ class SettingsAndThemeRobolectricTest {
             listOf("Widget", "Statistics", "About", "Backup"),
             registry.shortcuts.map { it.title }
         )
-        assertEquals(14, registry.unifiedGroup.size)
+        assertEquals(13, registry.unifiedGroup.size)
 
         expectedTags.forEach { (tag, label) ->
             composeTestRule.onNodeWithTag("settings_hub_list").performScrollToNode(hasTestTag(tag))

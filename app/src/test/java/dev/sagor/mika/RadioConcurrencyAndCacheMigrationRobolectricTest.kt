@@ -30,7 +30,7 @@ import java.util.concurrent.atomic.AtomicInteger
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [33])
-class RadioRaceAndStorageMigrationRobolectricTest {
+class RadioConcurrencyAndCacheMigrationRobolectricTest {
 
     @Test
     fun radioViewModel_rapidFavoriteTaps_trackLatestResolvingStationAndCancelOnDirectPlay() {

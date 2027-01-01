@@ -292,17 +292,7 @@ fun MiniPlayer(
                     Modifier.padding(horizontal = outerHorizontalPadding, vertical = 4.dp)
                 } else Modifier
             )
-            .graphicsLayer {
-                val y = dismissOffsetAnim.value
-                translationY = y
-                val fadeDistance = if (isDismissingOut) dismissExitPx * 0.90f else dismissExitPx * 1.15f
-                alpha = (1f - y / fadeDistance.coerceAtLeast(1f)).coerceIn(0f, 1f)
-            }
-    ) {
-        Surface(
-            modifier = Modifier
-                .fillMaxWidth()
-                .pointerInput(song.id) {
+            .pointerInput(song.id) {
                     awaitEachGesture {
                         val down = awaitFirstDown(requireUnconsumed = false)
                         val touchSlop = viewConfiguration.touchSlop
@@ -311,6 +301,7 @@ fun MiniPlayer(
                         var axisLocked = 0 // 1 = horizontal, 2 = vertical
                         var scrubMode = false
                         var dismissingDrag = false
+                        var trackedDismissY = 0f
                         val currentProgress = latestProgressFlow.value
                         val totalDurMs = currentProgress.durationMs.takeIf { it > 0L } ?: latestFallbackDurationMs
                         val startFraction = if (totalDurMs > 0L) {
@@ -339,8 +330,10 @@ fun MiniPlayer(
                                         axisLocked = if (abs(totalY) >= abs(totalX) * 0.9f && abs(totalY) > verticalSlop) 2 else 1
                                         if (axisLocked == 2 && totalY > 0f && latestDismissible) {
                                             dismissingDrag = true
+                                            val snapTarget = totalY.coerceAtLeast(0f)
+                                            trackedDismissY = snapTarget
                                             coroutineScope.launch {
-                                                dismissOffsetAnim.snapTo(totalY.coerceAtLeast(0f))
+                                                dismissOffsetAnim.snapTo(snapTarget)
                                             }
                                         }
                                         break
@@ -375,7 +368,7 @@ fun MiniPlayer(
                                     } else if (axisLocked == 2) {
                                         val rawVy = velocityTracker.calculateVelocity().y
                                         if (dismissingDrag) {
-                                            val currentY = dismissOffsetAnim.value
+                                            val currentY = trackedDismissY
                                             val shouldDismiss = shouldDismissMiniplayerOnRelease(
                                                 dismissible = latestDismissible,
                                                 dragOffsetPx = currentY,
@@ -383,6 +376,7 @@ fun MiniPlayer(
                                                 velocityY = rawVy
                                             )
                                             dismissingDrag = false
+                                            trackedDismissY = 0f
                                             if (shouldDismiss) {
                                                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                                 isDismissingOut = true
@@ -426,18 +420,22 @@ fun MiniPlayer(
                                         axisLocked = if (abs(totalX) > abs(totalY) * 1.3f) 1 else 2
                                         if (axisLocked == 2 && totalY > 0f && latestDismissible) {
                                             dismissingDrag = true
+                                            val snapTarget = totalY.coerceAtLeast(0f)
+                                            trackedDismissY = snapTarget
                                             coroutineScope.launch {
-                                                dismissOffsetAnim.snapTo(totalY.coerceAtLeast(0f))
+                                                dismissOffsetAnim.snapTo(snapTarget)
                                             }
                                         }
                                     }
                                     if (axisLocked == 2) {
                                         change.consume()
                                         if (dismissingDrag) {
-                                            val nextY = (dismissOffsetAnim.value + delta.y).coerceAtLeast(0f)
+                                            val nextY = (trackedDismissY + delta.y).coerceAtLeast(0f)
+                                            trackedDismissY = nextY
                                             coroutineScope.launch { dismissOffsetAnim.snapTo(nextY) }
                                             if (nextY <= 0f && delta.y < 0f) {
                                                 dismissingDrag = false
+                                                trackedDismissY = 0f
                                                 latestDragDelta(delta.y)
                                             }
                                         } else if (totalY < 0f || !latestDismissible) {
@@ -465,6 +463,16 @@ fun MiniPlayer(
                             }
                         }
                     }
+                }
+    ) {
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .graphicsLayer {
+                    val y = dismissOffsetAnim.value
+                    translationY = y
+                    val fadeDistance = if (isDismissingOut) dismissExitPx * 0.90f else dismissExitPx * 1.15f
+                    alpha = (1f - y / fadeDistance.coerceAtLeast(1f)).coerceIn(0f, 1f)
                 }
                 .clickable(onClick = onOpenFullPlayer)
                 .testTag("mini_player"),

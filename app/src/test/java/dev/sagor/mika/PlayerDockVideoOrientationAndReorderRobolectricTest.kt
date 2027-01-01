@@ -56,7 +56,7 @@ import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36], qualifiers = "w411dp-h915dp")
-class MikaPolishAndVideoFixesRobolectricTest {
+class PlayerDockVideoOrientationAndReorderRobolectricTest {
 
     @get:Rule
     val composeTestRule = createComposeRule()
@@ -141,6 +141,7 @@ class MikaPolishAndVideoFixesRobolectricTest {
         )
         var themeMode by mutableStateOf(ThemeMode.LIGHT)
 
+        composeTestRule.mainClock.autoAdvance = false
         composeTestRule.setContent {
             MikaTheme(settings = AppSettings(themeMode = themeMode)) {
                 FullPlayerScreen(
@@ -178,18 +179,21 @@ class MikaPolishAndVideoFixesRobolectricTest {
                 )
             }
         }
-        composeTestRule.waitForIdle()
+        composeTestRule.mainClock.advanceTimeBy(120)
+        repeat(2) { composeTestRule.mainClock.advanceTimeByFrame() }
 
         composeTestRule.onNodeWithTag("full_player_expand_video_btn").assertIsDisplayed()
         composeTestRule.onNodeWithText("Double-tap", substring = true).assertDoesNotExist()
         composeTestRule.onNodeWithTag("full_player_bottom_utility_dock").assertIsDisplayed()
 
         themeMode = ThemeMode.DARK
-        composeTestRule.waitForIdle()
+        composeTestRule.mainClock.advanceTimeBy(120)
+        repeat(2) { composeTestRule.mainClock.advanceTimeByFrame() }
         composeTestRule.onNodeWithTag("full_player_bottom_utility_dock").assertIsDisplayed()
 
         composeTestRule.onNodeWithTag("full_player_play_mode").performTouchInput { longClick() }
-        composeTestRule.waitForIdle()
+        composeTestRule.mainClock.advanceTimeBy(600)
+        repeat(3) { composeTestRule.mainClock.advanceTimeByFrame() }
         composeTestRule.onNodeWithTag("repeat_popup_menu").assertIsDisplayed()
         composeTestRule.onNodeWithText("3×").assertDoesNotExist()
         composeTestRule.onNodeWithText("5×").assertDoesNotExist()

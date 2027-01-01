@@ -49,7 +49,7 @@ import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
-class MikaDec15FeaturesRobolectricTest {
+class PlaylistsSliderAndArtworkCacheRobolectricTest {
 
     @get:Rule
     val composeTestRule = createComposeRule()

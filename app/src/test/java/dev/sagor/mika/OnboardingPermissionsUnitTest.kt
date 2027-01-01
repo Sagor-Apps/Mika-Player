@@ -10,7 +10,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-class MikaSixteenItemFixesUnitTest {
+class OnboardingPermissionsUnitTest {
 
     @Test
     fun onboardingItems_api33_placesRequiredBeforeOptional() {

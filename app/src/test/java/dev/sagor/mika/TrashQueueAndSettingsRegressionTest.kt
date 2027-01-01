@@ -44,7 +44,7 @@ import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
-class MikaDec10RegressionTest {
+class TrashQueueAndSettingsRegressionTest {
 
     @get:Rule
     val composeTestRule = createComposeRule()

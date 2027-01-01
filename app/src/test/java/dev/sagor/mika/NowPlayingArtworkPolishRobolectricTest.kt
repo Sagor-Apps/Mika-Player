@@ -53,9 +53,7 @@ class NowPlayingArtworkPolishRobolectricTest {
     )
 
     private fun renderFullPlayer(settings: AppSettings, song: Song, isPlaying: Boolean = false) {
-        if (isPlaying) {
-            composeTestRule.mainClock.autoAdvance = false
-        }
+        composeTestRule.mainClock.autoAdvance = false
         composeTestRule.setContent {
             MikaTheme(settings = settings) {
                 Box(modifier = Modifier.fillMaxSize()) {
@@ -97,11 +95,8 @@ class NowPlayingArtworkPolishRobolectricTest {
                 }
             }
         }
-        if (isPlaying) {
-            composeTestRule.mainClock.advanceTimeBy(120)
-        } else {
-            composeTestRule.waitForIdle()
-        }
+        composeTestRule.mainClock.advanceTimeBy(120)
+        repeat(3) { composeTestRule.mainClock.advanceTimeByFrame() }
     }
 
     @Test
