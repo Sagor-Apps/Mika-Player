@@ -806,6 +806,7 @@ private fun SmartPlaylistCardRow(
         shape = RoundedCornerShape(18.dp),
         tintColor = cardAccent,
         tintStrength = if (isLastPlayed) 0.14f else 0.08f,
+        role = dev.sagor.mika.model.MorphismRole.ListItem,
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onOpen)
@@ -992,6 +993,7 @@ private fun NormalPlaylistCardRow(
         shape = RoundedCornerShape(18.dp),
         tintColor = primary,
         tintStrength = if (isLastPlayed) 0.14f else if (isPinned) 0.10f else 0.07f,
+        role = dev.sagor.mika.model.MorphismRole.ListItem,
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onOpen)
@@ -1134,6 +1136,7 @@ private fun SmartPlaylistGridCard(
         shape = RoundedCornerShape(18.dp),
         tintColor = tint,
         tintStrength = 0.10f,
+        role = dev.sagor.mika.model.MorphismRole.ListItem,
         modifier = modifier.clickable(onClick = onCardClick)
     ) {
         Row(

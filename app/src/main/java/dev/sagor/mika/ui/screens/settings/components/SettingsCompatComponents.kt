@@ -438,23 +438,16 @@ internal fun SettingsSectionCard(
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit
 ) {
-    val borderColor by animateColorAsState(
-        targetValue = if (highlighted) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
-        animationSpec = tween(durationMillis = 260),
-        label = "card_highlight_border"
-    )
     val cornerDp = dev.sagor.mika.ui.theme.mikaCornerRadius()
-    Surface(
-        shape = RoundedCornerShape(cornerDp),
-        color = if (highlighted) {
-            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.25f)
-        } else {
-            MaterialTheme.colorScheme.surfaceContainerLow
-        },
-        border = BorderStroke(
-            width = if (highlighted) 2.dp else 1.dp,
-            color = borderColor
-        ),
+    val tintColor = if (highlighted) MaterialTheme.colorScheme.primary else null
+    val tintStrength = if (highlighted) 0.16f else 0.07f
+    dev.sagor.mika.ui.components.MikaMorphismSurface(
+        role = dev.sagor.mika.model.MorphismRole.LargeSurface,
+        cornerRadius = cornerDp,
+        tintColor = tintColor,
+        tintStrength = tintStrength,
+        elevationDp = if (highlighted) 9.dp else 7.dp,
+        borderWidth = if (highlighted) 2.dp else null,
         modifier = modifier.fillMaxWidth()
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {

@@ -3252,6 +3252,7 @@ fun MikaAppRoot(
                                 onSetAppBackgroundBlurIntensity = viewModel::setAppBackgroundBlurIntensity,
                                 onSetAppBackgroundAnimated = viewModel::setAppBackgroundAnimated,
                                 onSetAppBackgroundAnimationSpeed = viewModel::setAppBackgroundAnimationSpeed,
+                                onSetMorphismStyle = viewModel::setMorphismStyle,
                                 onOpenBackgrounds = {
                                     navController.navigate(MikaRoute.Backgrounds) {
                                         launchSingleTop = true

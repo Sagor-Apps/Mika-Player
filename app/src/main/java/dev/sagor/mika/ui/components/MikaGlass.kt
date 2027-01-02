@@ -104,22 +104,18 @@ fun Modifier.mikaGlass(
     tintColor: Color = MaterialTheme.colorScheme.primary,
     tintStrength: Float = 0.09f,
     borderWidth: Dp = 1.dp,
-    frostedAlpha: Float = 1f
+    frostedAlpha: Float = 1f,
+    role: dev.sagor.mika.model.MorphismRole = dev.sagor.mika.model.MorphismRole.LargeSurface
 ): Modifier {
-    val fill = mikaGlassFillBrush(
+    val cornerDp = dev.sagor.mika.ui.theme.mikaCornerRadius()
+    return this.morphism(
+        role = role,
+        cornerRadius = cornerDp,
         tintColor = tintColor,
         tintStrength = tintStrength,
-        frostedAlpha = frostedAlpha
+        frostedAlpha = frostedAlpha,
+        borderWidthOverride = borderWidth.takeIf { it > 0.dp }
     )
-    val border = mikaGlassBorderBrush(accentTint = tintColor)
-    val base = this
-        .clip(shape)
-        .background(fill, shape)
-    return if (borderWidth > 0.dp) {
-        base.border(BorderStroke(borderWidth, border), shape)
-    } else {
-        base
-    }
 }
 
 @Composable
@@ -131,30 +127,21 @@ fun MikaGlassSurface(
     borderWidth: Dp = 1.dp,
     tonalElevation: Dp = 0.dp,
     frostedAlpha: Float = 1f,
+    role: dev.sagor.mika.model.MorphismRole = dev.sagor.mika.model.MorphismRole.LargeSurface,
     content: @Composable () -> Unit
 ) {
-    val fill = mikaGlassFillBrush(
+    val cornerDp = dev.sagor.mika.ui.theme.mikaCornerRadius()
+    MikaMorphismSurface(
+        modifier = modifier,
+        role = role,
+        cornerRadius = cornerDp,
+        shape = shape,
         tintColor = tintColor,
         tintStrength = tintStrength,
-        frostedAlpha = frostedAlpha
-    )
-    val border = mikaGlassBorderBrush(accentTint = tintColor)
-    Surface(
-        modifier = if (borderWidth > 0.dp) {
-            modifier.border(BorderStroke(borderWidth, border), shape)
-        } else {
-            modifier
-        },
-        shape = shape,
-        color = Color.Transparent,
-        tonalElevation = tonalElevation
+        elevationDp = if (tonalElevation > 0.dp) tonalElevation else 7.dp,
+        frostedAlpha = frostedAlpha,
+        borderWidth = borderWidth.takeIf { it > 0.dp }
     ) {
-        Box(
-            modifier = Modifier
-                .clip(shape)
-                .background(fill)
-        ) {
-            content()
-        }
+        content()
     }
 }

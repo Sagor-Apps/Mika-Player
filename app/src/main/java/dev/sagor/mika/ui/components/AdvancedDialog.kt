@@ -167,12 +167,11 @@ fun AdvancedDialog(
                     )
             )
 
-            Surface(
-                shape = RoundedCornerShape(20.dp),
-                color = mikaColors.actionDialogSurface,
-                border = BorderStroke(1.dp, mikaColors.actionDialogBorder),
-                shadowElevation = 6.dp,
-                tonalElevation = 2.dp,
+            MikaMorphismSurface(
+                role = dev.sagor.mika.model.MorphismRole.LargeSurface,
+                cornerRadius = 20.dp,
+                tintStrength = 0.07f,
+                elevationDp = 9.dp,
                 modifier = Modifier
                     .fillMaxWidth(0.88f)
                     .widthIn(max = 460.dp)
@@ -582,11 +581,11 @@ fun ClearSongDataDialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
-        Surface(
-            shape = RoundedCornerShape(20.dp),
-            color = mikaColors.actionDialogSurface,
-            border = BorderStroke(1.dp, mikaColors.actionDialogBorder),
-            shadowElevation = 6.dp,
+        MikaMorphismSurface(
+            role = dev.sagor.mika.model.MorphismRole.LargeSurface,
+            cornerRadius = 20.dp,
+            tintStrength = 0.07f,
+            elevationDp = 9.dp,
             modifier = Modifier
                 .fillMaxWidth(0.88f)
                 .widthIn(max = 400.dp)
@@ -692,11 +691,11 @@ fun SetAsSoundDialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
-        Surface(
-            shape = RoundedCornerShape(20.dp),
-            color = mikaColors.actionDialogSurface,
-            border = BorderStroke(1.dp, mikaColors.actionDialogBorder),
-            shadowElevation = 6.dp,
+        MikaMorphismSurface(
+            role = dev.sagor.mika.model.MorphismRole.LargeSurface,
+            cornerRadius = 20.dp,
+            tintStrength = 0.07f,
+            elevationDp = 9.dp,
             modifier = Modifier
                 .fillMaxWidth(0.86f)
                 .widthIn(max = 380.dp)
@@ -772,11 +771,11 @@ fun SongColorPaletteDialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
-        Surface(
-            shape = RoundedCornerShape(20.dp),
-            color = mikaColors.actionDialogSurface,
-            border = BorderStroke(1.dp, mikaColors.actionDialogBorder),
-            shadowElevation = 6.dp,
+        MikaMorphismSurface(
+            role = dev.sagor.mika.model.MorphismRole.LargeSurface,
+            cornerRadius = 20.dp,
+            tintStrength = 0.07f,
+            elevationDp = 9.dp,
             modifier = Modifier
                 .fillMaxWidth(0.88f)
                 .widthIn(max = 420.dp)

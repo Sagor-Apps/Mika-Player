@@ -563,6 +563,7 @@ private fun TrashedSongRowCard(
         shape = RoundedCornerShape(12.dp),
         tintColor = if (isSelected || isCurrent) accent else Color.Transparent,
         tintStrength = if (isSelected) 0.14f else if (isCurrent) 0.09f else 0.04f,
+        role = dev.sagor.mika.model.MorphismRole.ListItem,
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
@@ -682,6 +683,7 @@ private fun TrashedVideoRowCard(
         shape = RoundedCornerShape(12.dp),
         tintColor = if (isSelected || isCurrent) accent else Color.Transparent,
         tintStrength = if (isSelected) 0.14f else if (isCurrent) 0.09f else 0.04f,
+        role = dev.sagor.mika.model.MorphismRole.ListItem,
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))

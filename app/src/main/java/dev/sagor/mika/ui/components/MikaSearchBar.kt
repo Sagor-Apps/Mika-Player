@@ -112,16 +112,14 @@ fun MikaSearchBar(
         label = "search_bar_icon_tint"
     )
 
-    Surface(
+    MikaMorphismSurface(
+        role = dev.sagor.mika.model.MorphismRole.LargeSurface,
+        cornerRadius = height / 2,
         shape = RoundedCornerShape(height / 2),
-        color = containerColor,
-        tonalElevation = if (isFocused) 6.dp else 2.dp,
-        shadowElevation = if (isFocused) 4.dp else 1.dp,
-        border = if (borderBrush != null) {
-            BorderStroke(borderWidth, borderBrush)
-        } else {
-            BorderStroke(borderWidth, restingBorderColor)
-        },
+        tintColor = if (isActive) accent else null,
+        tintStrength = if (isFocused) 0.14f else if (query.isNotEmpty()) 0.10f else 0.05f,
+        elevationDp = if (isFocused) 8.dp else 5.dp,
+        borderWidth = if (isFocused) borderWidth else null,
         modifier = modifier
             .fillMaxWidth()
             .height(height)

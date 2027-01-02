@@ -203,8 +203,8 @@ fun MiniPlayer(
             forceTrackColors && artworkAccentPair != null -> {
                 Brush.linearGradient(
                     colors = listOf(
-                        lerp(mikaColors.surfaceElevated, artworkAccentPair.first, 0.34f),
-                        lerp(mikaColors.surfaceElevated, artworkAccentPair.second, 0.26f)
+                        lerp(mikaColors.surfaceElevated, artworkAccentPair.first, 0.34f).copy(alpha = 0.52f),
+                        lerp(mikaColors.surfaceElevated, artworkAccentPair.second, 0.26f).copy(alpha = 0.46f)
                     )
                 )
             }
@@ -213,11 +213,11 @@ fun MiniPlayer(
                     baseColor = mikaColors.surfaceElevated,
                     overrideStart = artworkAccentPair?.first ?: lerp(mikaColors.surfaceElevated, accent, 0.28f),
                     overrideEnd = artworkAccentPair?.second ?: lerp(mikaColors.surfaceElevated, secondaryAccent, 0.20f),
-                    alphaScale = if (miniPlayerConfig.style == MiniPlayerStyle.MINIMAL) 0.55f else 0.88f
+                    alphaScale = if (miniPlayerConfig.style == MiniPlayerStyle.MINIMAL) 0.32f else 0.48f
                 )
             }
             else -> {
-                Brush.linearGradient(listOf(mikaColors.surfaceElevated, mikaColors.surfaceElevated))
+                Brush.linearGradient(listOf(Color.Transparent, Color.Transparent))
             }
         }
     }
@@ -465,7 +465,18 @@ fun MiniPlayer(
                     }
                 }
     ) {
-        Surface(
+        MikaMorphismSurface(
+            role = dev.sagor.mika.model.MorphismRole.LargeSurface,
+            cornerRadius = miniPlayerConfig.cornerRadiusDp.dp,
+            shape = outerShape,
+            tintColor = when {
+                isScrubbing -> accent
+                forceTrackColors && artworkAccentPair != null -> artworkAccentPair.first
+                else -> null
+            },
+            tintStrength = if (isScrubbing) 0.16f else 0.09f,
+            elevationDp = 9.dp,
+            borderWidth = if (isScrubbing) 1.5.dp else null,
             modifier = Modifier
                 .fillMaxWidth()
                 .graphicsLayer {
@@ -475,12 +486,7 @@ fun MiniPlayer(
                     alpha = (1f - y / fadeDistance.coerceAtLeast(1f)).coerceIn(0f, 1f)
                 }
                 .clickable(onClick = onOpenFullPlayer)
-                .testTag("mini_player"),
-            shape = outerShape,
-            border = borderStroke,
-            tonalElevation = 8.dp,
-            shadowElevation = 14.dp,
-            color = mikaColors.surfaceElevated
+                .testTag("mini_player")
         ) {
             Box(
                 modifier = Modifier

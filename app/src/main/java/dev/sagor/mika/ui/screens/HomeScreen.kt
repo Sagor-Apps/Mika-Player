@@ -1191,6 +1191,7 @@ private fun HomeCompactQuickButton(
         shape = cardShape,
         tintColor = tint,
         tintStrength = if (isDark) 0.14f else 0.10f,
+        role = dev.sagor.mika.model.MorphismRole.ListItem,
         modifier = modifier
             .heightIn(min = 66.dp)
             .clip(cardShape)

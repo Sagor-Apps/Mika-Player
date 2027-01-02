@@ -380,6 +380,7 @@ class SettingsDataStore(private val context: Context) {
         val FULL_PLAYER_CONFIG_JSON = stringPreferencesKey("full_player_config_json")
         val LYRICS_CONFIG_JSON = stringPreferencesKey("lyrics_config_json")
         val APP_BG_WALLPAPER = stringPreferencesKey("app_bg_wallpaper")
+        val MORPHISM_STYLE = stringPreferencesKey("selected_morphism_style")
         val APP_BG_APPLY_TARGET = stringPreferencesKey("app_bg_apply_target")
         val APP_BG_BLUR_ENABLED = booleanPreferencesKey("app_bg_blur_enabled")
         val APP_BG_BLUR_INTENSITY = floatPreferencesKey("app_bg_blur_intensity")
@@ -533,6 +534,9 @@ class SettingsDataStore(private val context: Context) {
         val parsedAppWallpaper = prefs[Keys.APP_BG_WALLPAPER]?.let { raw ->
             runCatching { AppBackgroundWallpaper.valueOf(raw) }.getOrNull()
         } ?: AppBackgroundWallpaper.NONE
+        val parsedMorphismStyle = prefs[Keys.MORPHISM_STYLE]?.let { raw ->
+            runCatching { dev.sagor.mika.model.MorphismStyle.valueOf(raw) }.getOrNull()
+        } ?: dev.sagor.mika.model.MorphismStyle.SOFT_FROSTED_GLASS
         val parsedAppBgApplyTarget = prefs[Keys.APP_BG_APPLY_TARGET]?.let { raw ->
             runCatching { BackgroundApplyTarget.valueOf(raw) }.getOrNull()
         } ?: BackgroundApplyTarget.BOTH
@@ -842,7 +846,8 @@ class SettingsDataStore(private val context: Context) {
             userProfileBio = parsedUserProfileBio,
             userProfileAvatarUri = parsedUserProfileAvatarUri,
             soundControl = parsedSoundControl,
-            autoPurgeTrash30Days = prefs[Keys.AUTO_PURGE_TRASH_30_DAYS] ?: false
+            autoPurgeTrash30Days = prefs[Keys.AUTO_PURGE_TRASH_30_DAYS] ?: false,
+            selectedMorphismStyle = parsedMorphismStyle
         )
     }
 
@@ -1937,6 +1942,12 @@ class SettingsDataStore(private val context: Context) {
         }
     }
 
+    suspend fun updateMorphismStyle(style: dev.sagor.mika.model.MorphismStyle) {
+        context.mikaDataStore.edit {
+            it[Keys.MORPHISM_STYLE] = style.name
+        }
+    }
+
     suspend fun updateAppBackgroundApplyTarget(target: BackgroundApplyTarget) {
         context.mikaDataStore.edit {
             it[Keys.APP_BG_APPLY_TARGET] = target.name
@@ -2061,6 +2072,7 @@ class SettingsDataStore(private val context: Context) {
             prefs.remove(Keys.APP_BG_BLUR_INTENSITY)
             prefs.remove(Keys.APP_BG_ANIMATED)
             prefs.remove(Keys.APP_BG_ANIMATION_SPEED)
+            prefs.remove(Keys.MORPHISM_STYLE)
             prefs.remove(Keys.PARTY_MODE_ENABLED)
             prefs.remove(Keys.PARTY_MODE_EDGE_COLORS_SWITCHING)
             prefs.remove(Keys.RESUME_UI_ENABLED)
@@ -2253,6 +2265,7 @@ class SettingsDataStore(private val context: Context) {
             it[Keys.FULL_PLAYER_CONFIG_JSON] = widgetJson.encodeToString(restored.fullPlayerConfig.sanitized())
             it[Keys.LYRICS_CONFIG_JSON] = widgetJson.encodeToString(restored.lyricsConfig.sanitized())
             it[Keys.APP_BG_WALLPAPER] = restored.appBackgroundWallpaper.name
+            it[Keys.MORPHISM_STYLE] = restored.selectedMorphismStyle.name
             it[Keys.APP_BG_APPLY_TARGET] = restored.appBackgroundApplyTarget.name
             it[Keys.APP_BG_BLUR_ENABLED] = restored.appBackgroundBlurEnabled
             it[Keys.APP_BG_BLUR_INTENSITY] = restored.appBackgroundBlurIntensity.coerceIn(0f, 1f)

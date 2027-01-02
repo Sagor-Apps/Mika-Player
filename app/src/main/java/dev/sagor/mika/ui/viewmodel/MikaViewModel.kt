@@ -2742,6 +2742,12 @@ class MikaViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun setMorphismStyle(style: dev.sagor.mika.model.MorphismStyle) {
+        viewModelScope.launch {
+            repository.settingsDataStore.updateMorphismStyle(style)
+        }
+    }
+
     fun setAppBackgroundApplyTarget(target: BackgroundApplyTarget) {
         viewModelScope.launch {
             repository.settingsDataStore.updateAppBackgroundApplyTarget(target)

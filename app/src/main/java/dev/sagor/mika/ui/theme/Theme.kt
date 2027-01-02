@@ -45,6 +45,7 @@ import dev.sagor.mika.model.AppIconPreset
 import dev.sagor.mika.model.AppSettings
 import dev.sagor.mika.model.ArtworkGestureAction
 import dev.sagor.mika.model.GradientStyle
+import dev.sagor.mika.model.MorphismStyle
 import dev.sagor.mika.model.PlayingTrackHighlightStyle
 import dev.sagor.mika.model.Song
 import dev.sagor.mika.model.SongTileStyle
@@ -531,7 +532,8 @@ fun MikaTheme(
         LocalMikaTrackTileConfig provides trackTileConfig,
         LocalMikaSubpageHeaderStyles provides subpageHeaderStyles,
         LocalMikaMiniPlayerBottomInset provides 0.dp,
-        LocalMikaAppIconPreset provides settings.appIconPreset
+        LocalMikaAppIconPreset provides settings.appIconPreset,
+        LocalMikaMorphismStyle provides settings.selectedMorphismStyle
     ) {
         MaterialTheme(
             colorScheme = colorScheme,
@@ -544,4 +546,5 @@ fun MikaTheme(
 
 val LocalMikaMiniPlayerBottomInset = compositionLocalOf { 0.dp }
 val LocalMikaAppIconPreset = compositionLocalOf { AppIconPreset.DEFAULT }
+val LocalMikaMorphismStyle = compositionLocalOf { MorphismStyle.SOFT_FROSTED_GLASS }
 val MikaPageSideMargin: Dp = 10.dp

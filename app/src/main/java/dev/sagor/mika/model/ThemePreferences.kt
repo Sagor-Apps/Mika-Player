@@ -387,6 +387,8 @@ data class AppSettings(
     val autoPurgeTrash30Days: Boolean = false,
     // Video player letterbox/pillarbox blur background
     val videoBlurBackgroundEnabled: Boolean = true,
+    // App-wide Morphism visual surface style
+    val selectedMorphismStyle: MorphismStyle = MorphismStyle.SOFT_FROSTED_GLASS,
     // First-launch onboarding gate
     val hasCompletedOnboarding: Boolean = false
 )

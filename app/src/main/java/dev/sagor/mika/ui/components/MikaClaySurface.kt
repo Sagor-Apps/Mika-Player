@@ -86,46 +86,16 @@ fun MikaClaySurface(
     tintColor: Color? = null,
     tintStrength: Float = 0.08f,
     elevationDp: Dp = 7.dp,
+    role: dev.sagor.mika.model.MorphismRole = dev.sagor.mika.model.MorphismRole.LargeSurface,
     content: @Composable BoxScope.() -> Unit
 ) {
-    val mikaColors = LocalMikaColors.current
-    val isDark = mikaColors.isDark
-    val shape = RoundedCornerShape(cornerRadius)
-    val baseFill = if (isDark) {
-        MaterialTheme.colorScheme.surfaceContainerHigh
-    } else {
-        lerp(MaterialTheme.colorScheme.surface, Color.White, 0.55f)
-    }
-    val effectiveTint = tintColor ?: MaterialTheme.colorScheme.primary
-    val topLeftFill = lerp(
-        lerp(baseFill, Color.White, if (isDark) 0.045f else 0.35f),
-        effectiveTint,
-        (tintStrength * 0.72f).coerceIn(0f, 0.28f)
-    )
-    val bottomRightFill = lerp(
-        lerp(baseFill, Color.Black, if (isDark) 0.08f else 0.03f),
-        effectiveTint,
-        (tintStrength * 1.15f).coerceIn(0f, 0.38f)
-    )
-    val borderBrush = Brush.linearGradient(
-        colors = listOf(
-            if (isDark) Color.White.copy(alpha = 0.14f) else Color.White.copy(alpha = 0.92f),
-            effectiveTint.copy(alpha = if (isDark) 0.14f else 0.10f),
-            if (isDark) Color.Black.copy(alpha = 0.26f) else effectiveTint.copy(alpha = 0.12f)
-        )
-    )
-
-    Box(
-        modifier = modifier
-            .mikaClayElevation(
-                cornerRadius = cornerRadius,
-                isDark = isDark,
-                tintColor = tintColor,
-                elevationDp = elevationDp
-            )
-            .clip(shape)
-            .background(Brush.linearGradient(listOf(topLeftFill, bottomRightFill)))
-            .border(width = 1.dp, brush = borderBrush, shape = shape),
+    MikaMorphismSurface(
+        modifier = modifier,
+        role = role,
+        cornerRadius = cornerRadius,
+        tintColor = tintColor,
+        tintStrength = tintStrength,
+        elevationDp = elevationDp,
         content = content
     )
 }

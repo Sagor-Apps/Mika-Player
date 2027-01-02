@@ -324,6 +324,7 @@ fun SettingsScreen(
     onSetAppBackgroundBlurIntensity: (Float) -> Unit = {},
     onSetAppBackgroundAnimated: (Boolean) -> Unit = {},
     onSetAppBackgroundAnimationSpeed: (Float) -> Unit = {},
+    onSetMorphismStyle: (dev.sagor.mika.model.MorphismStyle) -> Unit = {},
     onOpenBackgrounds: () -> Unit = {}
 ) {
     val routeCategory = remember(initialCategoryName) {
@@ -979,16 +980,15 @@ fun SettingsScreen(
                                                 horizontalArrangement = Arrangement.spacedBy(10.dp)
                                             ) {
                                                 rowEntries.forEach { entry ->
-                                                    Surface(
-                                                        onClick = { dispatchHubEntryClick(entry) },
-                                                        shape = RoundedCornerShape(cornerDp),
-                                                        color = MaterialTheme.colorScheme.surfaceContainerLow,
-                                                        border = BorderStroke(
-                                                            1.dp,
-                                                            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.42f)
-                                                        ),
+                                                    dev.sagor.mika.ui.components.MikaMorphismSurface(
+                                                        role = dev.sagor.mika.model.MorphismRole.LargeSurface,
+                                                        cornerRadius = cornerDp,
+                                                        tintStrength = 0.07f,
+                                                        elevationDp = 6.dp,
                                                         modifier = Modifier
                                                             .weight(1f)
+                                                            .clip(RoundedCornerShape(cornerDp))
+                                                            .clickable { dispatchHubEntryClick(entry) }
                                                             .testTag(entry.testTag)
                                                     ) {
                                                         Row(
@@ -1074,9 +1074,10 @@ fun SettingsScreen(
                     when (activeCategory) {
                         SettingsCategory.THEME -> mapOf(
                             "theme_colors" to 0,
-                            "gradients" to 1,
-                            "color_extras" to 2,
-                            "app_wallpaper" to 3
+                            "morphism_style" to 1,
+                            "gradients" to 2,
+                            "color_extras" to 3,
+                            "app_wallpaper" to 4
                         )
                         SettingsCategory.APPEARANCE -> mapOf(
                             "launcher_icon" to 0,
@@ -1219,6 +1220,7 @@ fun SettingsScreen(
                                     onSetAppBackgroundBlurIntensity = onSetAppBackgroundBlurIntensity,
                                     onSetAppBackgroundAnimated = onSetAppBackgroundAnimated,
                                     onSetAppBackgroundAnimationSpeed = onSetAppBackgroundAnimationSpeed,
+                                    onSetMorphismStyle = onSetMorphismStyle,
                                     onOpenBackgrounds = onOpenBackgrounds
                                 )
                                 SettingsCategory.APPEARANCE -> settingsAppearanceCategoryItems(

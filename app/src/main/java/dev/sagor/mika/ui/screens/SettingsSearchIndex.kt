@@ -144,6 +144,16 @@ fun buildSettingsSearchCatalog(): List<SettingsSearchItem> = listOf(
     ),
     // Theme
     SettingsSearchItem(
+        id = "morphism_style",
+        title = "Morphism Style",
+        subtitle = "Global glass, clay, neumorphism, flat, outline, or inset surface style",
+        keywords = "morphism style frosted glass acrylic neumorphism clay flat shadow gradient outline inset dual tone theme surface",
+        icon = MikaIcons.Brush,
+        category = SettingsCategory.THEME,
+        sectionKey = "morphism_style",
+        testTag = "settings_search_morphism_style"
+    ),
+    SettingsSearchItem(
         id = "theme_mode",
         title = "Theme Mode",
         subtitle = "Dark, Light or System",

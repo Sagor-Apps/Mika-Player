@@ -44,8 +44,11 @@ import dev.sagor.mika.model.AccentPalette
 import dev.sagor.mika.model.AppBackgroundWallpaper
 import dev.sagor.mika.model.AppSettings
 import dev.sagor.mika.model.GradientStyle
+import dev.sagor.mika.model.MorphismRole
+import dev.sagor.mika.model.MorphismStyle
 import dev.sagor.mika.model.ThemeMode
 import dev.sagor.mika.ui.components.AppWallpaperBackground
+import dev.sagor.mika.ui.components.morphism
 import dev.sagor.mika.ui.icons.MikaIcons
 import dev.sagor.mika.ui.screens.CompactSlimSlider
 import dev.sagor.mika.ui.screens.settings.AccentColorPickerCard
@@ -86,6 +89,7 @@ internal fun LazyListScope.settingsThemeCategoryItems(
     onSetAppBackgroundBlurIntensity: (Float) -> Unit,
     onSetAppBackgroundAnimated: (Boolean) -> Unit = {},
     onSetAppBackgroundAnimationSpeed: (Float) -> Unit = {},
+    onSetMorphismStyle: (MorphismStyle) -> Unit = {},
     onOpenBackgrounds: () -> Unit = {}
 ) {
     item {
@@ -565,6 +569,120 @@ internal fun LazyListScope.settingsThemeCategoryItems(
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         maxLines = 1
                                     )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    item {
+        SettingsSectionCard(
+            title = "Morphism Style",
+            highlighted = activeHighlightKey == "morphism_style"
+        ) {
+            Text(
+                text = "Applied globally across cards, dialogs, sheets, and controls. Blur-based styles stay lightweight inside long scrollable lists.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                MorphismStyle.entries.chunked(2).forEach { rowStyles ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        rowStyles.forEach { style ->
+                            val isSelected = settings.selectedMorphismStyle == style
+                            val previewShape = RoundedCornerShape(14.dp)
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .morphism(
+                                        style = style,
+                                        role = MorphismRole.LargeSurface,
+                                        cornerRadius = 14.dp,
+                                        tintColor = accent,
+                                        tintStrength = if (isSelected) 0.14f else 0.08f,
+                                        elevationDp = if (isSelected) 8.dp else 5.dp,
+                                        borderWidthOverride = if (isSelected) 1.8.dp else null
+                                    )
+                                    .clip(previewShape)
+                                    .clickable { onSetMorphismStyle(style) }
+                                    .padding(horizontal = 11.dp, vertical = 10.dp)
+                                    .testTag("morphism_style_${style.name.lowercase()}")
+                            ) {
+                                Column(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalArrangement = Arrangement.spacedBy(7.dp)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.SpaceBetween
+                                    ) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                        ) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(10.dp)
+                                                    .clip(CircleShape)
+                                                    .background(
+                                                        if (isSelected) accent else accent.copy(alpha = 0.55f)
+                                                    )
+                                            )
+                                            Box(
+                                                modifier = Modifier
+                                                    .width(34.dp)
+                                                    .height(6.dp)
+                                                    .clip(CircleShape)
+                                                    .background(
+                                                        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.22f)
+                                                    )
+                                            )
+                                        }
+                                        if (isSelected) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(20.dp)
+                                                    .clip(CircleShape)
+                                                    .background(accent),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                Icon(
+                                                    imageVector = MikaIcons.Check,
+                                                    contentDescription = "Selected",
+                                                    tint = if (accent.luminance() > 0.56f) Color(0xFF14171F) else Color.White,
+                                                    modifier = Modifier.size(12.dp)
+                                                )
+                                            }
+                                        }
+                                    }
+                                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        Text(
+                                            text = style.label,
+                                            style = MaterialTheme.typography.labelLarge.copy(
+                                                fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.Bold
+                                            ),
+                                            color = if (isSelected) accent else MaterialTheme.colorScheme.onSurface,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        Text(
+                                            text = style.subtitle,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
                                 }
                             }
                         }

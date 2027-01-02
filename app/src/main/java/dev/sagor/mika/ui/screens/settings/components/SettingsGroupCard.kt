@@ -18,13 +18,12 @@ internal fun SettingsGroupCard(
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit
 ) {
-    Surface(
-        shape = dev.sagor.mika.ui.theme.mikaRoundedShape(),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        border = BorderStroke(
-            width = 1.dp,
-            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
-        ),
+    val cornerDp = dev.sagor.mika.ui.theme.mikaCornerRadius()
+    dev.sagor.mika.ui.components.MikaMorphismSurface(
+        role = dev.sagor.mika.model.MorphismRole.LargeSurface,
+        cornerRadius = cornerDp,
+        tintStrength = 0.06f,
+        elevationDp = 7.dp,
         modifier = modifier.fillMaxWidth()
     ) {
         Column(
