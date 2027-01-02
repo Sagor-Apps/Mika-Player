@@ -2259,6 +2259,7 @@ fun MikaAppRoot(
                         isOnFoldersRoute -> "folders"
                         isOnVideosRoute -> "videos"
                         dest?.hasRoute<MikaRoute.Radio>() == true -> "radio"
+                        dest?.hasRoute<MikaRoute.FmRadio>() == true -> "fm_radio"
                         isOnLibraryRoute -> when (selectedTab) {
                             MainTab.SONGS -> "tracks"
                             MainTab.ALBUMS -> "albums"
@@ -2345,6 +2346,14 @@ fun MikaAppRoot(
                         },
                         onOpenRadio = {
                             navController.navigate(MikaRoute.Radio) {
+                                launchSingleTop = true
+                            }
+                        },
+                        fmRadioSupported = remember(context) {
+                            dev.sagor.mika.fmradio.FmRadioCapabilityDetector(context).detect().isSupported
+                        },
+                        onOpenFmRadio = {
+                            navController.navigate(MikaRoute.FmRadio) {
                                 launchSingleTop = true
                             }
                         },
@@ -3954,6 +3963,22 @@ fun MikaAppRoot(
                                     isPlaying = playbackState.isPlaying,
                                     isBuffering = playbackState.isBuffering,
                                     liveStreamMetadata = liveStreamMetadata,
+                                    bottomClearanceDp = bottomInsetDp,
+                                    onBack = { navController.popBackStack() }
+                                )
+                            }
+                        }
+                        composable<MikaRoute.FmRadio> {
+                            val fmContext = LocalContext.current
+                            val fmVm: dev.sagor.mika.fmradio.FmRadioViewModel = viewModel(
+                                factory = remember(fmContext) {
+                                    dev.sagor.mika.fmradio.FmRadioViewModel.Factory(fmContext)
+                                }
+                            )
+                            val bottomInsetDp = LocalMikaMiniPlayerBottomInset.current.value.toInt().coerceAtLeast(24) + 36
+                            Box(modifier = Modifier.fillMaxSize().statusBarsPadding()) {
+                                dev.sagor.mika.fmradio.FmRadioScreen(
+                                    viewModel = fmVm,
                                     bottomClearanceDp = bottomInsetDp,
                                     onBack = { navController.popBackStack() }
                                 )

@@ -82,6 +82,8 @@ fun MikaNavigationDrawerContent(
     onOpenAbout: () -> Unit,
     onOpenVideos: () -> Unit = {},
     onOpenRadio: () -> Unit = {},
+    fmRadioSupported: Boolean = false,
+    onOpenFmRadio: () -> Unit = {},
     onOpenGenres: () -> Unit,
     onOpenCollection: (CollectionType) -> Unit,
     onOpenStatistics: () -> Unit,
@@ -469,6 +471,17 @@ fun MikaNavigationDrawerContent(
                         onOpenAudioLab()
                     },
                     testTag = "drawer_audio_lab_item"
+                )
+                DrawerMenuRow(
+                    label = "FM Radio",
+                    icon = dev.sagor.mika.ui.icons.RadioBrokenIcons.Radio,
+                    selected = activeDrawerKey == "fm_radio",
+                    badgeText = if (fmRadioSupported) "HW" else "N/A",
+                    onClick = {
+                        onCloseDrawer()
+                        onOpenFmRadio()
+                    },
+                    testTag = "drawer_fm_radio_item"
                 )
                 DrawerMenuRow(
                     label = "Mini Player",
