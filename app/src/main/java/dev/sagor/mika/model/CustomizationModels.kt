@@ -67,7 +67,11 @@ enum class FullVisualizerStyle(val label: String, val description: String) {
     BARS("Bars", "Rising frequency bars from bottom edge"),
     MIRRORED_BARS("Mirrored Bars", "Symmetric double-sided spectrum bars"),
     WAVES("Waves", "Layered fluid audio-reactive waves"),
-    OUTLINE("Outline", "Crisp glowing frequency contour outline")
+    OUTLINE("Outline", "Crisp glowing frequency contour outline"),
+    PULSE_ARC("Pulse Arc", "Sweeping radial spectrum arch rising from center"),
+    LED_BLOCKS("LED Blocks", "Segmented glowing equalizer blocks"),
+    DOT_MATRIX("Dot Matrix", "Floating frequency dot columns"),
+    DUAL_RIBBON("Dual Ribbon", "Intertwined harmonic ribbon curves")
 }
 
 enum class VisualizerColorPalette(val label: String) {
@@ -592,6 +596,23 @@ enum class AppBackgroundWallpaper(val label: String, val description: String) {
     GRADIENT_ROSE_QUARTZ("Rose Quartz", "Delicate blush petal tinted with cool pearl shimmer"),
     GRADIENT_ARCTIC_SKY("Arctic Sky", "Crisp glacier blue melting into airy silver frost"),
     GRADIENT_AMBER_GLOW("Amber Glow", "Golden honey horizon softening into warm sand"),
-    GRADIENT_MINT_CLOUD("Mint Cloud", "Breezy spearmint wash fading into pale sky blue")
+    GRADIENT_MINT_CLOUD("Mint Cloud", "Breezy spearmint wash fading into pale sky blue"),
+    ANIM_AURORA_DRIFT("Aurora Drift", "Gently sweeping northern lights ribbons"),
+    ANIM_NEBULA_PULSE("Nebula Glow", "Slowly breathing deep cosmic cloud blooms"),
+    ANIM_LIQUID_FLOW("Liquid Silk", "Silky morphing gradient waves drifting smoothly"),
+    ANIM_BOKEH_FLOAT("Floating Bokeh", "Soft luminous bokeh circles gliding upward"),
+    ANIM_COSMIC_WAVES("Cosmic Waves", "Layered harmonic acoustic waves in slow motion"),
+    ANIM_PRISM_GLOW("Prism Shimmer", "Subtle diagonal prism beams sliding across")
 }
+
+val AppBackgroundWallpaper.isAnimated: Boolean
+    get() = when (this) {
+        AppBackgroundWallpaper.ANIM_AURORA_DRIFT,
+        AppBackgroundWallpaper.ANIM_NEBULA_PULSE,
+        AppBackgroundWallpaper.ANIM_LIQUID_FLOW,
+        AppBackgroundWallpaper.ANIM_BOKEH_FLOAT,
+        AppBackgroundWallpaper.ANIM_COSMIC_WAVES,
+        AppBackgroundWallpaper.ANIM_PRISM_GLOW -> true
+        else -> false
+    }
 

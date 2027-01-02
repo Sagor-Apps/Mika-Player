@@ -748,58 +748,69 @@ fun PlayerSettingsScreen(
                             )
                         }
 
-                        // Style chips: Off / Bars / Mirrored Bars / Waves / Outline
-                        Row(
+                        // Style grid: 3 per row so all visualizer styles stay crisp & easy to tap
+                        Column(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(horizontal = 14.dp, vertical = 4.dp),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
-                            dev.sagor.mika.model.FullVisualizerStyle.entries.forEach { fvStyle ->
-                                val selected = draftFull.fullVisualizerStyle == fvStyle
-                                Surface(
-                                    onClick = {
-                                        draftFull = if (fvStyle == dev.sagor.mika.model.FullVisualizerStyle.OFF) {
-                                            draftFull.copy(
-                                                fullVisualizerStyle = fvStyle,
-                                                showBottomUtilityBar = true,
-                                                showVisualizerPill = true
-                                            )
-                                        } else {
-                                            draftFull.copy(
-                                                fullVisualizerStyle = fvStyle,
-                                                showBottomUtilityBar = false,
-                                                showVisualizerPill = false
-                                            )
-                                        }
-                                        onUpdateFullPlayerConfig(draftFull)
-                                    },
-                                    shape = RoundedCornerShape(8.dp),
-                                    color = if (selected) accent.copy(alpha = 0.16f) else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.65f),
-                                    border = BorderStroke(
-                                        1.dp,
-                                        if (selected) accent.copy(alpha = 0.55f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.30f)
-                                    ),
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .heightIn(min = 40.dp)
-                                        .testTag("full_visualizer_style_${fvStyle.name.lowercase()}")
+                            dev.sagor.mika.model.FullVisualizerStyle.entries.chunked(3).forEach { rowStyles ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                                 ) {
-                                    Box(
-                                        contentAlignment = Alignment.Center,
-                                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp)
-                                    ) {
-                                        Text(
-                                            text = when (fvStyle) {
-                                                dev.sagor.mika.model.FullVisualizerStyle.MIRRORED_BARS -> "Mirror"
-                                                else -> fvStyle.label
+                                    rowStyles.forEach { fvStyle ->
+                                        val selected = draftFull.fullVisualizerStyle == fvStyle
+                                        Surface(
+                                            onClick = {
+                                                draftFull = if (fvStyle == dev.sagor.mika.model.FullVisualizerStyle.OFF) {
+                                                    draftFull.copy(
+                                                        fullVisualizerStyle = fvStyle,
+                                                        showBottomUtilityBar = true,
+                                                        showVisualizerPill = true
+                                                    )
+                                                } else {
+                                                    draftFull.copy(
+                                                        fullVisualizerStyle = fvStyle,
+                                                        showBottomUtilityBar = false,
+                                                        showVisualizerPill = false
+                                                    )
+                                                }
+                                                onUpdateFullPlayerConfig(draftFull)
                                             },
-                                            style = MaterialTheme.typography.labelSmall.copy(
-                                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                                            shape = RoundedCornerShape(8.dp),
+                                            color = if (selected) accent.copy(alpha = 0.16f) else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.65f),
+                                            border = BorderStroke(
+                                                1.dp,
+                                                if (selected) accent.copy(alpha = 0.55f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.30f)
                                             ),
-                                            color = if (selected) accent else MaterialTheme.colorScheme.onSurfaceVariant,
-                                            maxLines = 1
-                                        )
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .heightIn(min = 42.dp)
+                                                .testTag("full_visualizer_style_${fvStyle.name.lowercase()}")
+                                        ) {
+                                            Box(
+                                                contentAlignment = Alignment.Center,
+                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 6.dp)
+                                            ) {
+                                                Text(
+                                                    text = when (fvStyle) {
+                                                        dev.sagor.mika.model.FullVisualizerStyle.MIRRORED_BARS -> "Mirror"
+                                                        else -> fvStyle.label
+                                                    },
+                                                    style = MaterialTheme.typography.labelSmall.copy(
+                                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                                                    ),
+                                                    color = if (selected) accent else MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                            }
+                                        }
+                                    }
+                                    repeat(3 - rowStyles.size) {
+                                        Spacer(Modifier.weight(1f))
                                     }
                                 }
                             }

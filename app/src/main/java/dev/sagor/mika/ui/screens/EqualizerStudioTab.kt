@@ -369,8 +369,8 @@ fun EqualizerStudioTab(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(14.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                    .padding(horizontal = 16.dp, vertical = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 // Header: Status + Reset + Enable Toggle
                 Row(
@@ -549,11 +549,10 @@ fun EqualizerStudioTab(
                     }
                 }
 
-                // Interactive 10-Band Response Curve Graph + Live dB & Frequency Labels
-                Surface(
-                    shape = RoundedCornerShape((cornerRadius * 0.9f).coerceAtLeast(12.dp)),
-                    color = deckColor,
-                    border = BorderStroke(1.dp, mikaColors.glassBorder.copy(alpha = 0.6f)),
+                HorizontalDivider(color = mikaColors.glassBorder.copy(alpha = 0.45f))
+
+                // Interactive 10-Band Response Curve Graph + Live dB & Frequency Labels (flat inside unified card)
+                Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .alpha(contentAlpha)
@@ -769,12 +768,10 @@ fun EqualizerStudioTab(
                     }
                 }
 
-                // Selected Band Parameter Editor (Filter Type, Channel, Freq, Gain, Q)
+                // Selected Band Parameter Editor (Filter Type, Channel, Freq, Gain, Q) — flat unified layout
                 if (selectedBand != null) {
-                    Surface(
-                        shape = RoundedCornerShape((cornerRadius * 0.85f).coerceAtLeast(10.dp)),
-                        color = deckColor.copy(alpha = if (mikaColors.isDark) 0.72f else 0.92f),
-                        border = BorderStroke(1.dp, mikaColors.glassBorder.copy(alpha = 0.5f)),
+                    HorizontalDivider(color = mikaColors.glassBorder.copy(alpha = 0.45f))
+                    Box(
                         modifier = Modifier
                             .fillMaxWidth()
                             .alpha(contentAlpha)
@@ -782,8 +779,8 @@ fun EqualizerStudioTab(
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 12.dp, vertical = 10.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                                .padding(horizontal = 2.dp, vertical = 4.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             // Filter Type Selector
                             Row(

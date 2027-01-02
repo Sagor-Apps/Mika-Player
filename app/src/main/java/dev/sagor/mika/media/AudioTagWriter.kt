@@ -17,8 +17,8 @@ import java.io.FileOutputStream
 import java.nio.charset.StandardCharsets
 
 /**
- * Pure-Kotlin streaming audio tag & embedded cover writer.
- * Priority: M4A/MP4 -> MP3 -> FLAC. OGG/Opus return [WriteResult.UnsupportedFormat].
+ * Pure-Kotlin streaming audio & video tag & embedded cover writer.
+ * Supports: M4A/MP4/M4B/M4R/M4V/MOV/3GP, MP3, FLAC, WAV, MKV/WebM/MKA, and OGG/Opus/OGA.
  * Never requests MANAGE_EXTERNAL_STORAGE; writes via temp file + `openFileDescriptor(uri, "rwt")`
  * (with direct local file fallback for file:// paths).
  */
@@ -226,20 +226,21 @@ object AudioTagWriter {
         data class Failure(val message: String = MSG_WRITE_FAILED) : WriteResult()
     }
 
-    private enum class SupportedFormat { MP4, MP3, FLAC, WAV, MKV, UNSUPPORTED }
+    private enum class SupportedFormat { MP4, MP3, FLAC, WAV, MKV, OGG, UNSUPPORTED }
 
     private fun detectFormat(filePath: String, mimeType: String): SupportedFormat {
         val ext = filePath.substringAfterLast('.', "").lowercase()
         val mime = mimeType.lowercase()
         return when {
-            ext in setOf("m4a", "mp4", "m4b", "m4p", "m4v", "mov", "3gp", "3g2", "f4v") ||
+            ext in setOf("m4a", "mp4", "m4b", "m4p", "m4r", "m4v", "mov", "qt", "3gp", "3g2", "f4v", "alac") ||
                 mime.contains("mp4") || mime.contains("m4a") || mime.contains("m4v") ||
-                mime.contains("aac") || mime.contains("quicktime") || mime.contains("3gp") -> SupportedFormat.MP4
+                mime.contains("aac") || mime.contains("quicktime") || mime.contains("3gp") ||
+                mime.contains("alac") -> SupportedFormat.MP4
             ext == "mp3" || mime.contains("mpeg") || mime.contains("mp3") -> SupportedFormat.MP3
             ext == "flac" || mime.contains("flac") -> SupportedFormat.FLAC
             ext == "wav" || mime.contains("wav") || mime.contains("wave") -> SupportedFormat.WAV
             ext in setOf("mkv", "webm", "mka") || mime.contains("matroska") || mime.contains("webm") -> SupportedFormat.MKV
-            ext in setOf("ogg", "opus", "oga") || mime.contains("ogg") || mime.contains("opus") -> SupportedFormat.UNSUPPORTED
+            ext in setOf("ogg", "opus", "oga", "spx") || mime.contains("ogg") || mime.contains("opus") || mime.contains("vorbis") -> SupportedFormat.OGG
             else -> SupportedFormat.UNSUPPORTED
         }
     }
@@ -312,6 +313,7 @@ object AudioTagWriter {
             SupportedFormat.FLAC -> "flac"
             SupportedFormat.WAV -> "wav"
             SupportedFormat.MKV -> if (mimeType.contains("webm", ignoreCase = true)) "webm" else "mkv"
+            SupportedFormat.OGG -> if (mimeType.contains("opus", ignoreCase = true)) "opus" else "ogg"
             else -> "tmp"
         }
         val tempSrc = File(tempDir, "tag_src_${System.nanoTime()}.$tempExt")
@@ -344,6 +346,7 @@ object AudioTagWriter {
                 SupportedFormat.FLAC -> FlacTagWriter.writeTags(inputSourceFile, tempOut, request)
                 SupportedFormat.WAV -> writeWavId3v23Streaming(inputSourceFile, tempOut, request)
                 SupportedFormat.MKV -> MkvTagWriter.writeTags(inputSourceFile, tempOut, request)
+                SupportedFormat.OGG -> OggTagWriter.writeTags(inputSourceFile, tempOut, request)
                 SupportedFormat.UNSUPPORTED -> false
             }
             if (!wroteTemp || !tempOut.isFile || tempOut.length() <= 0L) {
@@ -351,7 +354,7 @@ object AudioTagWriter {
             }
 
             // Verify temp file before committing to original
-            if (!verifyTempOutput(tempOut, originalDurationMs, request, verifyArtwork = format != SupportedFormat.MKV)) {
+            if (!verifyTempOutput(tempOut, originalDurationMs, request, verifyArtwork = format != SupportedFormat.MKV && format != SupportedFormat.OGG)) {
                 return WriteResult.Failure(MSG_WRITE_FAILED)
             }
 

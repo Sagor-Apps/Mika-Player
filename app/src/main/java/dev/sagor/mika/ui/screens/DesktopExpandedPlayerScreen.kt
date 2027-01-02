@@ -407,7 +407,7 @@ fun DesktopExpandedPlayerScreen(
                     ) {
                         Icon(
                             imageVector = MikaIcons.Equalizer,
-                            contentDescription = "Sound Control",
+                            contentDescription = "Sound Studio",
                             tint = if (isEqualizerEnabled) accent else fgSecondary
                         )
                     }

@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -198,16 +199,18 @@ fun LyricsEditorDialog(
                         .fillMaxSize()
                         .statusBarsPadding()
                         .navigationBarsPadding()
+                        .imePadding()
                 ) {
-                    // Top bar
+                    // Top bar (uses shared MikaTooltipIconButton + MikaIcons.Save)
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(start = 4.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
+                            .padding(start = 4.dp, end = 6.dp, top = 4.dp, bottom = 4.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        IconButton(
+                        MikaTooltipIconButton(
                             onClick = onDismiss,
+                            description = "Close lyrics editor",
                             modifier = Modifier.testTag("lyrics_editor_back")
                         ) {
                             Icon(
@@ -222,7 +225,7 @@ fun LyricsEditorDialog(
                                 .padding(horizontal = 4.dp)
                         ) {
                             Text(
-                                text = "Lyrics",
+                                text = "Lyrics Sync",
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold,
                                 maxLines = 1
@@ -235,9 +238,10 @@ fun LyricsEditorDialog(
                                 overflow = TextOverflow.Ellipsis
                             )
                         }
-                        IconButton(
+                        MikaTooltipIconButton(
                             onClick = ::undo,
                             enabled = undoStack.isNotEmpty(),
+                            description = "Undo",
                             modifier = Modifier.testTag("lyrics_editor_undo")
                         ) {
                             Icon(
@@ -246,9 +250,10 @@ fun LyricsEditorDialog(
                                 modifier = Modifier.size(20.dp)
                             )
                         }
-                        IconButton(
+                        MikaTooltipIconButton(
                             onClick = ::redo,
                             enabled = redoStack.isNotEmpty(),
+                            description = "Redo",
                             modifier = Modifier.testTag("lyrics_editor_redo")
                         ) {
                             Icon(
@@ -264,27 +269,28 @@ fun LyricsEditorDialog(
                                 onSave(serialized)
                             },
                             enabled = !isLoading,
-                            shape = RoundedCornerShape(50),
-                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                            shape = RoundedCornerShape(12.dp),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
                             modifier = Modifier
-                                .height(40.dp)
+                                .height(38.dp)
                                 .padding(start = 2.dp)
                                 .testTag("lyrics_editor_save")
                         ) {
                             Icon(
-                                imageVector = MikaIcons.ArtworkDownload,
+                                imageVector = MikaIcons.Save,
                                 contentDescription = null,
                                 modifier = Modifier.size(16.dp)
                             )
-                            Spacer(Modifier.width(6.dp))
+                            Spacer(Modifier.width(5.dp))
                             Text(
                                 text = "Save",
                                 style = MaterialTheme.typography.labelLarge,
                                 fontWeight = FontWeight.Bold
                             )
                         }
-                        IconButton(
+                        MikaTooltipIconButton(
                             onClick = { showOverflowMenu = true },
+                            description = "More lyrics options",
                             modifier = Modifier.testTag("lyrics_editor_more")
                         ) {
                             Icon(
@@ -649,8 +655,8 @@ fun LyricsEditorDialog(
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 14.dp, vertical = 12.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                                .padding(horizontal = 12.dp, vertical = 8.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
 
                             // Interactive waveform timeline
@@ -781,7 +787,7 @@ fun LyricsEditorDialog(
                                     shape = CircleShape,
                                     color = if (hasPlayback) accent else MaterialTheme.colorScheme.surfaceVariant,
                                     modifier = Modifier
-                                        .size(56.dp)
+                                        .size(48.dp)
                                         .testTag("lyrics_play_pause")
                                 ) {
                                     Box(contentAlignment = Alignment.Center) {

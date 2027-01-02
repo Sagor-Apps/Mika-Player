@@ -103,14 +103,14 @@ private data class SoundControlPreset(
 )
 
 private val soundControlPresets = listOf(
-    SoundControlPreset("normal", "Normal", 1.00f, 0f, resetsEffects = true),
-    SoundControlPreset("chill", "Chill", 0.90f, 0f),
-    SoundControlPreset("slowed_deep", "Slowed + Deep", 0.82f, -2f),
-    SoundControlPreset("daycore", "Daycore", 0.70f, -3f),
-    SoundControlPreset("podcast", "Podcast", 1.25f, 0f),
-    SoundControlPreset("nightcore", "Nightcore", 1.35f, 4f),
-    SoundControlPreset("fast", "Fast", 1.50f, 0f),
-    SoundControlPreset("turbo", "2x Turbo", 2.00f, 0f)
+    SoundControlPreset("chill", "Chill", 0.90f, -1.5f),
+    SoundControlPreset("slowed_deep", "Slowed + Deep", 0.82f, -2.5f),
+    SoundControlPreset("daycore", "Daycore", 0.72f, -3.5f),
+    SoundControlPreset("warm_lofi", "Warm Lo-Fi", 0.88f, -1.0f),
+    SoundControlPreset("podcast", "Podcast", 1.22f, -0.8f),
+    SoundControlPreset("nightcore", "Nightcore", 1.34f, 3.5f),
+    SoundControlPreset("fast", "Fast", 1.48f, 2.2f),
+    SoundControlPreset("turbo", "Turbo", 1.75f, 4.0f)
 )
 
 private val quickSpeedShortcuts = listOf(1.0f, 1.3f, 1.5f, 1.7f, 2.0f)
@@ -192,7 +192,7 @@ fun SoundControlScreen(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             MikaScreenHeader(
-                title = "Sound Control",
+                title = "Sound Studio",
                 onNavigationClick = onBack,
                 actions = {
                     TextButton(
@@ -533,87 +533,72 @@ private fun SpeedAndPitchTab(
                     
                 }
                 Column(
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("sound_control_presets_row")
                 ) {
-                    soundControlPresets.chunked(2).forEach { pair ->
+                    soundControlPresets.chunked(3).forEach { rowItems ->
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
-                            pair.forEach { preset ->
+                            rowItems.forEach { preset ->
                                 val isSelected = abs(roundedSpeed - preset.speed) < 0.005f &&
-                                    abs(effectivePitchSemitones - preset.pitchSemitones) < 0.05f &&
-                                    (!preset.resetsEffects || (
-                                        !equalizerState.enabled &&
-                                            activeEffectsCount == 0 &&
-                                            !soundControl.loudnessEnhancerEnabled &&
-                                            !soundControl.monoAudio &&
-                                            !skipSilence
-                                        ))
+                                    abs(effectivePitchSemitones - preset.pitchSemitones) < 0.05f
                                 Surface(
                                     onClick = {
-                                        if (preset.resetsEffects) {
-                                            onUpdateSoundControl(
-                                                SoundControlSettings(playerVolumePct = soundControl.playerVolumePct),
-                                                preset.speed
-                                            )
-                                            onToggleSkipSilence(false)
-                                            onEqReset()
-                                        } else {
-                                            onUpdateSoundControl(
-                                                soundControl.copy(
-                                                    pitchSemitones = preset.pitchSemitones,
-                                                    linkPitchToSpeed = false
-                                                ),
-                                                preset.speed
-                                            )
-                                        }
+                                        onUpdateSoundControl(
+                                            soundControl.copy(
+                                                pitchSemitones = preset.pitchSemitones,
+                                                linkPitchToSpeed = false
+                                            ),
+                                            preset.speed
+                                        )
                                     },
-                                    shape = RoundedCornerShape(12.dp),
+                                    shape = RoundedCornerShape(10.dp),
                                     color = if (isSelected) {
                                         accent.copy(alpha = if (mikaColors.isDark) 0.24f else 0.16f)
                                     } else {
                                         MaterialTheme.colorScheme.surfaceContainerHigh
                                     },
                                     border = BorderStroke(
-                                        width = if (isSelected) 1.4.dp else 1.dp,
+                                        width = if (isSelected) 1.3.dp else 0.8.dp,
                                         color = if (isSelected) accent.copy(alpha = 0.78f) else chipBorderColor
                                     ),
                                     modifier = Modifier
                                         .weight(1f)
-                                        .height(50.dp)
+                                        .minimumInteractiveComponentSize()
+                                        .heightIn(min = 42.dp)
                                         .testTag("speed_preset_${preset.id}")
                                 ) {
-                                    Row(
+                                    Column(
                                         modifier = Modifier
-                                            .fillMaxSize()
-                                            .padding(horizontal = 12.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.SpaceBetween
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 8.dp, vertical = 6.dp),
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.Center
                                     ) {
                                         Text(
                                             text = preset.label,
-                                            style = MaterialTheme.typography.labelLarge,
+                                            style = MaterialTheme.typography.labelMedium,
                                             fontWeight = FontWeight.Bold,
                                             color = if (isSelected) accent else onSurface,
                                             maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                            modifier = Modifier.weight(1f)
+                                            overflow = TextOverflow.Ellipsis
                                         )
-                                        Spacer(Modifier.width(6.dp))
+                                        val sign = if (preset.pitchSemitones > 0f) "+" else ""
                                         Text(
-                                            text = String.format(Locale.US, "%.2fx", preset.speed),
-                                            style = MaterialTheme.typography.labelMedium,
-                                            fontWeight = FontWeight.ExtraBold,
-                                            color = if (isSelected) accent else onSurfaceVariant
+                                            text = String.format(Locale.US, "%.2fx · %s%.1fst", preset.speed, sign, preset.pitchSemitones),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.Medium,
+                                            color = if (isSelected) accent.copy(alpha = 0.90f) else onSurfaceVariant,
+                                            maxLines = 1
                                         )
                                     }
                                 }
                             }
-                            if (pair.size == 1) {
+                            repeat(3 - rowItems.size) {
                                 Spacer(Modifier.weight(1f))
                             }
                         }

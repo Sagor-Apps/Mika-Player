@@ -2910,16 +2910,8 @@ object VideoScanner {
             decodeSampledBitmapBytes(embeddedBytes, safeMaxDim)?.let { return it }
         }
 
-        // 2) Fallback ONLY when no embedded thumbnail exists: Android Q+ thumbnail or extracted video frame
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && uri != null && uri.scheme == "content") {
-            val systemThumb = runCatching {
-                context.contentResolver.loadThumbnail(uri, Size(safeMaxDim, safeMaxDim), null)
-            }.getOrNull()
-            if (systemThumb != null && !systemThumb.isRecycled && systemThumb.width > 0 && systemThumb.height > 0) {
-                return systemThumb
-            }
-        }
-
+        // 2) Fallback ONLY when no embedded thumbnail exists: extract a frame from inside the video
+        // (avoids blank/black frame 0 often returned by system loadThumbnail).
         val retriever = MediaMetadataRetriever()
         try {
             var opened = false
@@ -2939,29 +2931,64 @@ object VideoScanner {
                 opened = true
             }
             if (opened) {
-                val frame = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
-                    runCatching {
-                        retriever.getScaledFrameAtTime(
-                            1_000_000L,
-                            MediaMetadataRetriever.OPTION_CLOSEST_SYNC,
-                            safeMaxDim,
-                            safeMaxDim
-                        )
-                    }.getOrNull()
-                        ?: runCatching { retriever.getFrameAtTime(1_000_000L, MediaMetadataRetriever.OPTION_CLOSEST_SYNC) }.getOrNull()
-                        ?: runCatching { retriever.getFrameAtTime(0L, MediaMetadataRetriever.OPTION_CLOSEST_SYNC) }.getOrNull()
-                        ?: runCatching { retriever.frameAtTime }.getOrNull()
-                } else {
-                    runCatching { retriever.getFrameAtTime(1_000_000L, MediaMetadataRetriever.OPTION_CLOSEST_SYNC) }.getOrNull()
-                        ?: runCatching { retriever.getFrameAtTime(0L, MediaMetadataRetriever.OPTION_CLOSEST_SYNC) }.getOrNull()
-                        ?: runCatching { retriever.frameAtTime }.getOrNull()
+                val durationMs = runCatching {
+                    retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull()
+                }.getOrNull() ?: 0L
+
+                val candidateTimesUs = buildList {
+                    if (durationMs >= 4_000L) {
+                        val primaryMs = (durationMs * 0.22).toLong().coerceIn(2_000L, 25_000L)
+                        val midMs = (durationMs * 0.50).toLong().coerceIn(1_500L, (durationMs - 500L).coerceAtLeast(1_500L))
+                        val earlyMs = (durationMs * 0.10).toLong().coerceIn(1_000L, (durationMs - 500L).coerceAtLeast(1_000L))
+                        add(primaryMs * 1_000L)
+                        add(midMs * 1_000L)
+                        add(earlyMs * 1_000L)
+                    } else if (durationMs > 800L) {
+                        add((durationMs / 2L) * 1_000L)
+                    }
+                    add(3_000_000L)
+                    add(1_500_000L)
+                    add(0L)
+                }.distinct()
+
+                for (timeUs in candidateTimesUs) {
+                    val candidate = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+                        runCatching {
+                            retriever.getScaledFrameAtTime(
+                                timeUs,
+                                MediaMetadataRetriever.OPTION_CLOSEST_SYNC,
+                                safeMaxDim,
+                                safeMaxDim
+                            )
+                        }.getOrNull()
+                            ?: runCatching {
+                                retriever.getFrameAtTime(timeUs, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+                            }.getOrNull()
+                    } else {
+                        runCatching {
+                            retriever.getFrameAtTime(timeUs, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+                        }.getOrNull()
+                    }
+                    if (candidate != null && !candidate.isRecycled && candidate.width > 0 && candidate.height > 0) {
+                        return candidate
+                    }
                 }
-                if (frame != null) return frame
+                runCatching { retriever.frameAtTime }.getOrNull()?.let { return it }
             }
         } catch (_: Throwable) {
-            return null
+            // Fall through to system thumbnail fallback
         } finally {
             runCatching { retriever.release() }
+        }
+
+        // Last-resort fallback: Android Q+ system thumbnail
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && uri != null && uri.scheme == "content") {
+            val systemThumb = runCatching {
+                context.contentResolver.loadThumbnail(uri, Size(safeMaxDim, safeMaxDim), null)
+            }.getOrNull()
+            if (systemThumb != null && !systemThumb.isRecycled && systemThumb.width > 0 && systemThumb.height > 0) {
+                return systemThumb
+            }
         }
         return null
     }

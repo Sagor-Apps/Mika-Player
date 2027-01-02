@@ -180,14 +180,18 @@ fun PlayerBackgroundLayer(
 
     val useSharedWallpaper = settings.appBackgroundWallpaper != AppBackgroundWallpaper.NONE &&
         settings.appBackgroundApplyTarget != BackgroundApplyTarget.APP_ONLY
-    Box(modifier = modifier.fillMaxSize()) {
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+    ) {
         // 1. Shared code-generated background (when applied to Player or Both) or base mode
         if (useSharedWallpaper) {
             AppWallpaperBackground(
                 wallpaper = settings.appBackgroundWallpaper,
                 blurEnabled = settings.appBackgroundBlurEnabled,
                 blurIntensity = settings.appBackgroundBlurIntensity,
-                animated = settings.appBackgroundAnimated,
+                animated = false,
                 animationSpeed = settings.appBackgroundAnimationSpeed,
                 modifier = Modifier.fillMaxSize()
             )
@@ -894,6 +898,7 @@ fun PlayerBackgroundDialog(
     onChangeIntensity: (Float) -> Unit = {},
     previewSong: Song? = null,
     artworkAccentPair: Pair<Color, Color>? = null,
+    onSelectAppWallpaper: ((AppBackgroundWallpaper) -> Unit)? = null,
     onDismiss: () -> Unit
 ) {
     val accent = MaterialTheme.colorScheme.primary
@@ -1076,6 +1081,118 @@ fun PlayerBackgroundDialog(
                     contentPadding = PaddingValues(horizontal = 4.dp, vertical = 6.dp)
                 )
 
+                // Shared App Background Wallpaper picker (same set as App Background page)
+                if (onSelectAppWallpaper != null) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "From App Backgrounds",
+                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = if (settings.appBackgroundWallpaper == AppBackgroundWallpaper.NONE) {
+                                    "None"
+                                } else {
+                                    settings.appBackgroundWallpaper.label
+                                },
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                color = accent
+                            )
+                        }
+                        androidx.compose.foundation.lazy.LazyRow(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("player_bg_shared_wallpaper_row"),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            items(
+                                count = AppBackgroundWallpaper.entries.size,
+                                key = { AppBackgroundWallpaper.entries[it].name }
+                            ) { idx ->
+                                val wp = AppBackgroundWallpaper.entries[idx]
+                                val isWpSelected = settings.appBackgroundWallpaper == wp
+                                val isAnimWp = wp.name.startsWith("ANIM_")
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                                    modifier = Modifier
+                                        .width(62.dp)
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .clickable { onSelectAppWallpaper(wp) }
+                                        .padding(2.dp)
+                                        .testTag("player_bg_wp_${wp.name.lowercase()}")
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(width = 58.dp, height = 70.dp)
+                                            .clip(RoundedCornerShape(10.dp))
+                                            .background(MaterialTheme.colorScheme.surfaceContainerLow)
+                                            .border(
+                                                width = if (isWpSelected) 2.dp else 1.dp,
+                                                color = if (isWpSelected) accent else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
+                                                shape = RoundedCornerShape(10.dp)
+                                            ),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        if (wp == AppBackgroundWallpaper.NONE) {
+                                            Icon(
+                                                imageVector = MikaIcons.Close,
+                                                contentDescription = "No shared background",
+                                                tint = if (isWpSelected) accent else MaterialTheme.colorScheme.onSurfaceVariant,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                        } else {
+                                            AppWallpaperBackground(
+                                                wallpaper = wp,
+                                                blurEnabled = false,
+                                                blurIntensity = 0f,
+                                                isPreview = true,
+                                                modifier = Modifier.fillMaxSize()
+                                            )
+                                        }
+                                        if (isAnimWp) {
+                                            Surface(
+                                                shape = RoundedCornerShape(4.dp),
+                                                color = accent.copy(alpha = 0.88f),
+                                                modifier = Modifier
+                                                    .align(Alignment.BottomCenter)
+                                                    .padding(bottom = 3.dp)
+                                            ) {
+                                                Text(
+                                                    text = "ANIM",
+                                                    style = MaterialTheme.typography.labelSmall.copy(
+                                                        fontWeight = FontWeight.ExtraBold,
+                                                        fontSize = androidx.compose.ui.unit.TextUnit(7.5f, androidx.compose.ui.unit.TextUnitType.Sp)
+                                                    ),
+                                                    color = MaterialTheme.colorScheme.onPrimary,
+                                                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
+                                                )
+                                            }
+                                        }
+                                    }
+                                    Text(
+                                        text = wp.label,
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            fontWeight = if (isWpSelected) FontWeight.Bold else FontWeight.Medium
+                                        ),
+                                        color = if (isWpSelected) accent else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
                 AnimatedVisibility(visible = showFineTuning) {
                     Column(
                         modifier = Modifier
@@ -1158,12 +1275,6 @@ fun PlayerBackgroundDialog(
                             label = "Vignette",
                             checked = settings.playerBackgroundVignette,
                             onCheckedChange = onToggleVignette
-                        )
-                        DialogSwitchRow(
-                            icon = MikaIcons.Changelog,
-                            label = "Animated",
-                            checked = settings.playerBackgroundAnimated,
-                            onCheckedChange = onToggleAnimated
                         )
                         DialogSwitchRow(
                             icon = MikaIcons.Palette,

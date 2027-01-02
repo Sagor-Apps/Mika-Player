@@ -844,13 +844,7 @@ internal fun LazyListScope.settingsThemeCategoryItems(
                         )
                     }
                 }
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
-                SettingsSwitchRow(
-                    title = "Animated background",
-                    checked = settings.appBackgroundAnimated,
-                    onCheckedChange = onSetAppBackgroundAnimated
-                )
-                AnimatedVisibility(visible = settings.appBackgroundAnimated) {
+                AnimatedVisibility(visible = settings.appBackgroundWallpaper.name.startsWith("ANIM_")) {
                     val showSpeedDialog = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
                     dev.sagor.mika.ui.components.MikaSliderSettingRow(
                         title = "Animation speed",

@@ -45,6 +45,7 @@ import dev.sagor.mika.model.AnalyticsLeaderRow
 import dev.sagor.mika.model.DailyListeningStat
 import dev.sagor.mika.model.ListeningAnalyticsData
 import dev.sagor.mika.model.Song
+import dev.sagor.mika.ui.components.MikaClaySurface
 import dev.sagor.mika.ui.components.MikaGlassSurface
 import dev.sagor.mika.ui.components.TrackArtwork
 import dev.sagor.mika.ui.icons.MikaIcons
@@ -224,10 +225,11 @@ internal fun ListeningLeaderboardAnalyticsCard(
         }
     }
 
-    MikaGlassSurface(
-        shape = RoundedCornerShape(12.dp),
+    MikaClaySurface(
+        cornerRadius = 18.dp,
         tintColor = accent,
-        tintStrength = 0.07f,
+        tintStrength = 0.08f,
+        elevationDp = 7.dp,
         modifier = modifier
             .fillMaxWidth()
             .testTag("analytics_leaderboard_card")

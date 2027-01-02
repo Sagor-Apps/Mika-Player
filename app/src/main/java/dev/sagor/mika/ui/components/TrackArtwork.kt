@@ -50,24 +50,26 @@ import dev.sagor.mika.ui.theme.rememberIsAppForeground
 
 @Composable
 private fun TrackArtworkPlaceholder(modifier: Modifier = Modifier) {
-    Box(
+    androidx.compose.foundation.layout.BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
             .background(
                 androidx.compose.ui.graphics.Brush.linearGradient(
                     colors = listOf(
-                        MaterialTheme.colorScheme.primary.copy(alpha = 0.22f),
-                        MaterialTheme.colorScheme.surfaceVariant
+                        MaterialTheme.colorScheme.primary.copy(alpha = 0.16f),
+                        MaterialTheme.colorScheme.surfaceContainerHigh
                     )
                 )
             ),
         contentAlignment = Alignment.Center
     ) {
+        val minDim = minOf(maxWidth, maxHeight)
+        val iconSize = (minDim * 0.42f).coerceIn(14.dp, 68.dp)
         Icon(
-            imageVector = MikaIcons.Disc,
+            imageVector = MikaIcons.MusicNote,
             contentDescription = "Music artwork placeholder",
-            tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.78f),
-            modifier = Modifier.size(28.dp)
+            tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.72f),
+            modifier = Modifier.size(iconSize)
         )
     }
 }

@@ -58,46 +58,58 @@ fun SettingsIconBadge(
 }
 
 /**
- * Refined tinted color-block section header with a subtle left accent bar
- * and smooth gradient tint across all Settings pages.
+ * Compact, center-aligned tinted section header integrated flush at the top
+ * of a Settings section card, with only top corners rounded and a flat bottom edge.
  */
 @Composable
 fun SettingsTintedSectionHeader(
     title: String,
     accent: Color = MaterialTheme.colorScheme.primary,
+    cornerRadius: Dp = 16.dp,
     modifier: Modifier = Modifier
 ) {
-    Row(
+    val headerShape = RoundedCornerShape(
+        topStart = cornerRadius,
+        topEnd = cornerRadius,
+        bottomStart = 0.dp,
+        bottomEnd = 0.dp
+    )
+    androidx.compose.foundation.layout.Column(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .clip(headerShape)
             .background(
                 Brush.horizontalGradient(
                     colors = listOf(
-                        accent.copy(alpha = 0.16f),
-                        accent.copy(alpha = 0.08f),
-                        accent.copy(alpha = 0.03f)
+                        accent.copy(alpha = 0.11f),
+                        accent.copy(alpha = 0.15f),
+                        accent.copy(alpha = 0.11f)
                     )
                 )
             )
-            .padding(horizontal = 12.dp, vertical = 9.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Box(
             modifier = Modifier
-                .width(3.5.dp)
-                .height(14.dp)
-                .clip(RoundedCornerShape(50))
-                .background(accent)
-        )
-        Text(
-            text = title.uppercase(Locale.US),
-            style = MaterialTheme.typography.labelMedium.copy(
-                fontWeight = FontWeight.ExtraBold,
-                letterSpacing = TextUnit(0.9f, TextUnitType.Sp)
-            ),
-            color = accent
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 6.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = title.uppercase(Locale.US),
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = TextUnit(1.0f, TextUnitType.Sp)
+                ),
+                color = accent,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                maxLines = 1
+            )
+        }
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(0.75.dp)
+                .background(accent.copy(alpha = 0.18f))
         )
     }
 }

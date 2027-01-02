@@ -25,6 +25,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 import dev.sagor.mika.model.AppBackgroundWallpaper
+import dev.sagor.mika.model.isAnimated
 import dev.sagor.mika.ui.theme.LocalMikaColors
 import kotlin.math.PI
 import kotlin.math.cos
@@ -74,7 +75,7 @@ fun AppWallpaperBackground(
         1f
     }
     val isDark = mikaColors.isDark
-    val shouldAnimate = animated && !isPreview
+    val shouldAnimate = wallpaper.isAnimated && !isPreview
     val safeSpeed = animationSpeed.coerceIn(0.3f, 2.5f)
     val animPhaseState = remember { mutableFloatStateOf(0f) }
 
@@ -89,7 +90,7 @@ fun AppWallpaperBackground(
             withFrameNanos { frameNanos ->
                 if (lastNanos != 0L) {
                     val dt = ((frameNanos - lastNanos) / 1_000_000_000f).coerceIn(0f, 0.08f)
-                    animPhaseState.floatValue = (animPhaseState.floatValue + dt * 0.24f * safeSpeed) % twoPi
+                    animPhaseState.floatValue = (animPhaseState.floatValue + dt * 0.22f * safeSpeed) % twoPi
                 }
                 lastNanos = frameNanos
             }
@@ -104,30 +105,37 @@ fun AppWallpaperBackground(
             .fillMaxSize()
             .clipToBounds()
     ) {
-        // Layer 1: Static pattern drawn once and transformed via GPU graphicsLayer (zero redraw per frame!)
-        Canvas(
-            modifier = Modifier
-                .fillMaxSize()
-                .then(
-                    if (shouldAnimate) {
-                        Modifier.graphicsLayer {
-                            val p = animPhaseState.floatValue
-                            // Strict integer harmonic frequencies guarantee 100% seamless looping at 2π
-                            scaleX = 1.07f + 0.025f * sin(p)
-                            scaleY = 1.07f + 0.025f * sin(p)
-                            translationX = sin(p) * size.width * 0.020f
-                            translationY = cos(p) * size.height * 0.016f
-                            alpha = (0.94f + 0.06f * sin(p * 2f)).coerceIn(0.85f, 1f)
-                        }
-                    } else {
-                        Modifier
-                    }
-                )
-                .then(if (canHardwareBlur) Modifier.blur(blurRadiusDp) else Modifier)
-        ) {
+        // Always paint a solid opaque base so no animated layer can ever flash transparent.
+        Canvas(modifier = Modifier.fillMaxSize()) {
             drawRect(color = baseColor)
-            when (wallpaper) {
-                AppBackgroundWallpaper.NONE -> Unit
+        }
+
+        if (wallpaper.isAnimated) {
+            // Dedicated Animated Background category: smooth unblurred Canvas motion
+            // (zero Modifier.blur / graphicsLayer alpha oscillation => zero transparency flash).
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val p = if (isPreview) 0.85f else animPhaseState.floatValue
+                drawAnimatedWallpaper(
+                    wallpaper = wallpaper,
+                    phase = p,
+                    primary = primary,
+                    secondary = secondary,
+                    tertiary = tertiary,
+                    highlight = highlight,
+                    baseColor = baseColor,
+                    alphaScale = baseAlphaScale
+                )
+            }
+        } else {
+            // Regular wallpapers are strictly static.
+            Canvas(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .then(if (canHardwareBlur) Modifier.blur(blurRadiusDp) else Modifier)
+            ) {
+                drawRect(color = baseColor)
+                when (wallpaper) {
+                    AppBackgroundWallpaper.NONE -> Unit
                 AppBackgroundWallpaper.AURORA_WAVES ->
                     drawAuroraWaves(primary, secondary, tertiary, baseAlphaScale)
                 AppBackgroundWallpaper.SOFT_ORBS ->
@@ -209,56 +217,205 @@ fun AppWallpaperBackground(
                 AppBackgroundWallpaper.GRADIENT_ROSE_QUARTZ,
                 AppBackgroundWallpaper.GRADIENT_ARCTIC_SKY,
                 AppBackgroundWallpaper.GRADIENT_AMBER_GLOW,
-                AppBackgroundWallpaper.GRADIENT_MINT_CLOUD ->
-                    drawSoftGradientBackdrop(wallpaper, isDark, legacySoftFactor)
-            }
-        }
-
-        // Layer 2: Lightweight unblurred ambient sheen & drifting motes with exact periodic loops
-        if (shouldAnimate) {
-            Canvas(modifier = Modifier.fillMaxSize()) {
-                val p = animPhaseState.floatValue
-                val normPhase = p / (2f * PI.toFloat())
-                val w = size.width
-                val h = size.height
-                val sheenCenter = Offset(
-                    x = w * (0.5f + 0.34f * sin(p)),
-                    y = h * (0.45f + 0.30f * cos(p))
-                )
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = listOf(
-                            primary.copy(alpha = 0.13f * baseAlphaScale),
-                            tertiary.copy(alpha = 0.05f * baseAlphaScale),
-                            Color.Transparent
-                        ),
-                        center = sheenCenter,
-                        radius = maxOf(w, h) * 0.46f
-                    ),
-                    radius = maxOf(w, h) * 0.46f,
-                    center = sheenCenter
-                )
-                val moteCount = 10
-                for (i in 0 until moteCount) {
-                    val baseX = ((i * 0.37f) % 1f)
-                    val baseY = ((i * 0.61f) % 1f)
-                    val mx = w * ((baseX + 0.055f * sin(p + i * 1.3f)).coerceIn(0f, 1f))
-                    // Exact 1.0 full wrap per cycle => zero jump at wrap boundary
-                    val my = h * ((baseY - normPhase + 1f) % 1f)
-                    val moteAlpha = (0.12f + 0.16f * (0.5f + 0.5f * sin(p * 2f + i))) * baseAlphaScale
-                    val moteColor = when (i % 3) {
-                        0 -> highlight
-                        1 -> primary
-                        else -> tertiary
-                    }
-                    drawCircle(
-                        color = moteColor.copy(alpha = moteAlpha),
-                        radius = (1.6f + (i % 3) * 0.9f).dp.toPx(),
-                        center = Offset(mx, my)
-                    )
+                    AppBackgroundWallpaper.GRADIENT_MINT_CLOUD ->
+                        drawSoftGradientBackdrop(wallpaper, isDark, legacySoftFactor)
+                    else -> Unit
                 }
             }
         }
+    }
+}
+
+private fun DrawScope.drawAnimatedWallpaper(
+    wallpaper: AppBackgroundWallpaper,
+    phase: Float,
+    primary: Color,
+    secondary: Color,
+    tertiary: Color,
+    highlight: Color,
+    baseColor: Color,
+    alphaScale: Float
+) {
+    val w = size.width
+    val h = size.height
+    val maxSide = maxOf(w, h)
+    val twoPi = (2.0 * PI).toFloat()
+    val norm = phase / twoPi
+    drawRect(color = baseColor)
+
+    when (wallpaper) {
+        AppBackgroundWallpaper.ANIM_AURORA_DRIFT -> {
+            for (band in 0..2) {
+                val p = phase + band * 1.9f
+                val path = Path()
+                val baseY = h * (0.28f + band * 0.22f)
+                path.moveTo(0f, h)
+                path.lineTo(0f, baseY + sin(p) * h * 0.06f)
+                val steps = 8
+                for (i in 1..steps) {
+                    val t = i.toFloat() / steps.toFloat()
+                    val x = w * t
+                    val y = baseY +
+                        sin(t * twoPi + p) * h * (0.075f - band * 0.01f) +
+                        cos(t * twoPi * 2f - phase) * h * 0.025f
+                    path.lineTo(x, y)
+                }
+                path.lineTo(w, h)
+                path.close()
+                val c = when (band) {
+                    0 -> primary
+                    1 -> secondary
+                    else -> tertiary
+                }
+                drawPath(
+                    path = path,
+                    brush = Brush.verticalGradient(
+                        colors = listOf(
+                            c.copy(alpha = (0.24f - band * 0.04f) * alphaScale),
+                            c.copy(alpha = 0.05f * alphaScale),
+                            Color.Transparent
+                        ),
+                        startY = baseY - h * 0.14f,
+                        endY = h
+                    )
+                )
+            }
+        }
+        AppBackgroundWallpaper.ANIM_NEBULA_PULSE -> {
+            val centers = listOf(
+                Offset(w * (0.25f + 0.18f * sin(phase)), h * (0.26f + 0.12f * cos(phase))),
+                Offset(w * (0.76f + 0.16f * cos(phase + 1.1f)), h * (0.58f + 0.14f * sin(phase + 0.7f))),
+                Offset(w * (0.45f + 0.20f * sin(phase * 2f + 0.5f)), h * (0.82f + 0.10f * cos(phase)))
+            )
+            val cols = listOf(primary, secondary, tertiary)
+            centers.forEachIndexed { idx, c ->
+                val pulse = 0.90f + 0.14f * sin(phase + idx * 2.1f)
+                val r = maxSide * (0.48f + idx * 0.06f) * pulse
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(
+                            cols[idx].copy(alpha = 0.30f * alphaScale),
+                            cols[idx].copy(alpha = 0.10f * alphaScale),
+                            Color.Transparent
+                        ),
+                        center = c,
+                        radius = r
+                    ),
+                    radius = r,
+                    center = c
+                )
+            }
+        }
+        AppBackgroundWallpaper.ANIM_LIQUID_FLOW -> {
+            drawRect(
+                brush = Brush.linearGradient(
+                    colors = listOf(
+                        primary.copy(alpha = 0.22f * alphaScale),
+                        baseColor,
+                        secondary.copy(alpha = 0.20f * alphaScale)
+                    ),
+                    start = Offset(w * (0.2f + 0.3f * sin(phase)), 0f),
+                    end = Offset(w * (0.8f - 0.3f * sin(phase)), h)
+                )
+            )
+            for (layer in 0..3) {
+                val path = Path()
+                val cy = h * (0.22f + layer * 0.20f)
+                path.moveTo(0f, cy)
+                val segs = 10
+                for (i in 1..segs) {
+                    val t = i.toFloat() / segs.toFloat()
+                    val y = cy + sin(t * twoPi + phase + layer * 1.2f) * h * 0.065f
+                    path.lineTo(w * t, y)
+                }
+                val col = if (layer % 2 == 0) primary else secondary
+                drawPath(
+                    path = path,
+                    color = col.copy(alpha = 0.20f * alphaScale),
+                    style = Stroke(width = 36f, cap = StrokeCap.Round)
+                )
+            }
+        }
+        AppBackgroundWallpaper.ANIM_BOKEH_FLOAT -> {
+            val count = 12
+            for (i in 0 until count) {
+                val bx = ((i * 0.29f + 0.07f) % 1f)
+                val by = ((i * 0.43f) % 1f)
+                val cx = w * (bx + 0.06f * sin(phase + i * 1.1f))
+                val cy = h * ((by - norm + 1f) % 1f)
+                val r = maxSide * (0.045f + (i % 4) * 0.028f)
+                val c = when (i % 3) {
+                    0 -> primary
+                    1 -> secondary
+                    else -> tertiary
+                }
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(
+                            c.copy(alpha = 0.22f * alphaScale),
+                            c.copy(alpha = 0.06f * alphaScale),
+                            Color.Transparent
+                        ),
+                        center = Offset(cx, cy),
+                        radius = r
+                    ),
+                    radius = r,
+                    center = Offset(cx, cy)
+                )
+            }
+        }
+        AppBackgroundWallpaper.ANIM_COSMIC_WAVES -> {
+            val center = Offset(w * 0.5f, h * 0.52f)
+            for (ring in 0 until 7) {
+                val waveT = (norm + ring / 7f) % 1f
+                val r = maxSide * (0.08f + waveT * 0.68f)
+                val fade = (1f - waveT) * waveT * 4f
+                val col = if (ring % 2 == 0) primary else tertiary
+                drawCircle(
+                    color = col.copy(alpha = (0.26f * fade) * alphaScale),
+                    radius = r,
+                    center = center,
+                    style = Stroke(width = 2.5.dp.toPx())
+                )
+            }
+            val glowR = maxSide * 0.34f
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(
+                        secondary.copy(alpha = 0.20f * alphaScale),
+                        Color.Transparent
+                    ),
+                    center = center,
+                    radius = glowR
+                ),
+                radius = glowR,
+                center = center
+            )
+        }
+        AppBackgroundWallpaper.ANIM_PRISM_GLOW -> {
+            for (i in 0..3) {
+                val shift = ((norm + i * 0.25f) % 1f) * 1.6f - 0.3f
+                val xCenter = w * shift
+                val beamW = w * 0.24f
+                val col = when (i % 3) {
+                    0 -> primary
+                    1 -> secondary
+                    else -> highlight
+                }
+                drawRect(
+                    brush = Brush.linearGradient(
+                        colors = listOf(
+                            Color.Transparent,
+                            col.copy(alpha = 0.16f * alphaScale),
+                            Color.Transparent
+                        ),
+                        start = Offset(xCenter - beamW, 0f),
+                        end = Offset(xCenter + beamW, h * 0.6f)
+                    )
+                )
+            }
+        }
+        else -> Unit
     }
 }
 

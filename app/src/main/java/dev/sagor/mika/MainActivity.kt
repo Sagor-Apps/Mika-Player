@@ -6290,6 +6290,14 @@ fun MikaAppRoot(
                     onChangeIntensity = { viewModel.setPlayerBackground(intensity = it) },
                     previewSong = playbackState.currentSong,
                     artworkAccentPair = artworkColors,
+                    onSelectAppWallpaper = { wp ->
+                        viewModel.setAppBackgroundWallpaper(wp)
+                        if (wp != dev.sagor.mika.model.AppBackgroundWallpaper.NONE &&
+                            settings.appBackgroundApplyTarget == dev.sagor.mika.model.BackgroundApplyTarget.APP_ONLY
+                        ) {
+                            viewModel.setAppBackgroundApplyTarget(dev.sagor.mika.model.BackgroundApplyTarget.BOTH)
+                        }
+                    },
                     onDismiss = { showPlayerBackgroundDialog = false }
                 )
             }

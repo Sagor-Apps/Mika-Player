@@ -802,11 +802,10 @@ private fun SmartPlaylistCardRow(
     var menuExpanded by remember { mutableStateOf(false) }
     val cardAccent = if (spl.accentArgb != 0L) Color(spl.accentArgb) else MaterialTheme.colorScheme.primary
 
-    dev.sagor.mika.ui.components.MikaClaySurface(
-        cornerRadius = 18.dp,
+    dev.sagor.mika.ui.components.MikaGlassSurface(
+        shape = RoundedCornerShape(18.dp),
         tintColor = cardAccent,
-        tintStrength = if (isLastPlayed) 0.14f else 0.09f,
-        elevationDp = if (isPinned) 8.dp else 6.dp,
+        tintStrength = if (isLastPlayed) 0.14f else 0.08f,
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onOpen)
@@ -989,21 +988,18 @@ private fun NormalPlaylistCardRow(
     var menuExpanded by remember { mutableStateOf(false) }
     val primary = MaterialTheme.colorScheme.primary
 
-    Surface(
-        onClick = onOpen,
-        shape = RoundedCornerShape(14.dp),
-        color = Color.Transparent,
-        border = if (isLastPlayed) {
-            BorderStroke(2.dp, primary)
-        } else {
-            BorderStroke(if (isPinned) 1.3.dp else 0.9.dp, mikaGlassBorderBrush(accentTint = if (isPinned) primary else Color.Transparent))
-        },
-        modifier = Modifier.testTag("playlist_card_${pl.id}")
+    dev.sagor.mika.ui.components.MikaGlassSurface(
+        shape = RoundedCornerShape(18.dp),
+        tintColor = primary,
+        tintStrength = if (isLastPlayed) 0.14f else if (isPinned) 0.10f else 0.07f,
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onOpen)
+            .testTag("playlist_card_${pl.id}")
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(mikaGlassFillBrush(tintColor = primary, tintStrength = if (isPinned) 0.10f else 0.06f))
                 .padding(horizontal = 12.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -1134,11 +1130,10 @@ private fun SmartPlaylistGridCard(
     onCardClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    dev.sagor.mika.ui.components.MikaClaySurface(
-        cornerRadius = 18.dp,
+    dev.sagor.mika.ui.components.MikaGlassSurface(
+        shape = RoundedCornerShape(18.dp),
         tintColor = tint,
-        tintStrength = 0.11f,
-        elevationDp = 6.dp,
+        tintStrength = 0.10f,
         modifier = modifier.clickable(onClick = onCardClick)
     ) {
         Row(

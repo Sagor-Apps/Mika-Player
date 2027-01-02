@@ -348,6 +348,12 @@ internal fun LazyListScope.settingsLibraryCategoryItems(
                 val showMinDurDialog = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
                 dev.sagor.mika.ui.components.MikaSliderSettingRow(
                     title = "Minimum Track Duration",
+                    subtitle = if (settings.minDurationSec == 0) {
+                        "Show all audio tracks regardless of length"
+                    } else {
+                        "Hide tracks shorter than ${settings.minDurationSec} seconds"
+                    },
+                    icon = MikaIcons.Clock,
                     valueText = if (settings.minDurationSec == 0) "Off" else "${settings.minDurationSec}s",
                     accentColor = accent,
                     onClick = { showMinDurDialog.value = true },
@@ -379,6 +385,12 @@ internal fun LazyListScope.settingsLibraryCategoryItems(
                 val showMinSizeDialog = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
                 dev.sagor.mika.ui.components.MikaSliderSettingRow(
                     title = "Minimum File Size",
+                    subtitle = if (settings.minFileSizeKb == 0) {
+                        "Show all audio files regardless of size"
+                    } else {
+                        "Hide files smaller than ${formatSizeFilterLabel(settings.minFileSizeKb)}"
+                    },
+                    icon = MikaIcons.Folder,
                     valueText = if (settings.minFileSizeKb == 0) "Off" else formatSizeFilterLabel(settings.minFileSizeKb),
                     accentColor = accent,
                     onClick = { showMinSizeDialog.value = true },

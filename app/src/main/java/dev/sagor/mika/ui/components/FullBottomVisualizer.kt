@@ -564,6 +564,251 @@ fun FullBottomVisualizer(
                     }
                 }
 
+                FullVisualizerStyle.PULSE_ARC -> {
+                    val cx = w / 2f
+                    val cy = h * 0.96f
+                    val baseR = minOf(w * 0.34f, h * 0.56f)
+                    val maxLen = minOf(w * 0.14f, h * 0.42f)
+
+                    // Subtle concentric ambient arc
+                    drawArc(
+                        brush = Brush.horizontalGradient(
+                            paletteColors.map { it.copy(alpha = 0.22f * activeAlpha) }
+                        ),
+                        startAngle = 180f,
+                        sweepAngle = 180f,
+                        useCenter = false,
+                        topLeft = Offset(cx - baseR, cy - baseR),
+                        size = Size(baseR * 2f, baseR * 2f),
+                        style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round)
+                    )
+
+                    // Radial bars fanning across the semicircle
+                    val spokeCount = bandCount.coerceAtMost(40)
+                    for (i in 0 until spokeCount) {
+                        val t = i.toFloat() / (spokeCount - 1).coerceAtLeast(1)
+                        val angleRad = PI + t * PI
+                        val amp = renderedBands[(i * bandCount) / spokeCount]
+                        val innerR = baseR + 2.dp.toPx()
+                        val outerR = innerR + (amp * maxLen).coerceAtLeast(3.dp.toPx())
+                        val sx = cx + kotlin.math.cos(angleRad).toFloat() * innerR
+                        val sy = cy + kotlin.math.sin(angleRad).toFloat() * innerR
+                        val ex = cx + kotlin.math.cos(angleRad).toFloat() * outerR
+                        val ey = cy + kotlin.math.sin(angleRad).toFloat() * outerR
+                        val col = if (isPlaying) samplePalette(paletteColors, t) else fgSecondary.copy(alpha = 0.45f)
+                        val brightCol = lerp(col, Color.White, 0.28f)
+                        if (config.visualizerGlow) {
+                            drawLine(
+                                color = col.copy(alpha = 0.28f * activeAlpha),
+                                start = Offset(sx, sy),
+                                end = Offset(ex, ey),
+                                strokeWidth = 7.dp.toPx(),
+                                cap = StrokeCap.Round
+                            )
+                        }
+                        drawLine(
+                            brush = Brush.linearGradient(
+                                colors = listOf(col.copy(alpha = 0.65f * activeAlpha), brightCol.copy(alpha = 0.98f * activeAlpha)),
+                                start = Offset(sx, sy),
+                                end = Offset(ex, ey)
+                            ),
+                            start = Offset(sx, sy),
+                            end = Offset(ex, ey),
+                            strokeWidth = 3.2.dp.toPx(),
+                            cap = StrokeCap.Round
+                        )
+                    }
+                    // Inner bass pulse dome
+                    val innerGlowR = baseR * (0.45f + bassEnergy * 0.24f)
+                    drawArc(
+                        brush = Brush.radialGradient(
+                            colors = listOf(
+                                samplePalette(paletteColors, 0.5f).copy(alpha = (0.28f + bassEnergy * 0.22f) * activeAlpha),
+                                Color.Transparent
+                            ),
+                            center = Offset(cx, cy),
+                            radius = innerGlowR.coerceAtLeast(10f)
+                        ),
+                        startAngle = 180f,
+                        sweepAngle = 180f,
+                        useCenter = true,
+                        topLeft = Offset(cx - innerGlowR, cy - innerGlowR),
+                        size = Size(innerGlowR * 2f, innerGlowR * 2f)
+                    )
+                }
+
+                FullVisualizerStyle.LED_BLOCKS -> {
+                    val cols = bandCount.coerceIn(14, 32)
+                    val slotW = w / cols
+                    val blockW = (slotW * 0.72f).coerceIn(3.dp.toPx(), 14.dp.toPx())
+                    val gapY = 3.dp.toPx()
+                    val blockH = 5.dp.toPx()
+                    val stepY = blockH + gapY
+                    val usableH = (h - 6.dp.toPx()).coerceAtLeast(stepY)
+                    val maxRows = (usableH / stepY).toInt().coerceIn(4, 16)
+                    val corner = CornerRadius(2.dp.toPx(), 2.dp.toPx())
+
+                    for (c in 0 until cols) {
+                        val bandIdx = ((c.toFloat() / cols) * bandCount).toInt().coerceIn(0, bandCount - 1)
+                        val t = c.toFloat() / (cols - 1).coerceAtLeast(1)
+                        val col = if (isPlaying) samplePalette(paletteColors, t) else fgSecondary.copy(alpha = 0.45f)
+                        val litRows = (renderedBands[bandIdx] * maxRows).toInt().coerceIn(0, maxRows)
+                        val peakRow = (peakHold[bandIdx] * (maxRows - 1)).toInt().coerceIn(0, maxRows - 1)
+                        val x = c * slotW + (slotW - blockW) / 2f
+
+                        for (r in 0 until maxRows) {
+                            val y = h - 3.dp.toPx() - (r + 1) * stepY + gapY
+                            val isLit = r < litRows
+                            val isPeak = r == peakRow && litRows > 0
+                            if (!isLit && !isPeak) {
+                                drawRoundRect(
+                                    color = col.copy(alpha = 0.08f * activeAlpha),
+                                    topLeft = Offset(x, y),
+                                    size = Size(blockW, blockH),
+                                    cornerRadius = corner
+                                )
+                            } else {
+                                val rowFrac = r.toFloat() / (maxRows - 1).coerceAtLeast(1)
+                                val cellColor = lerp(col, Color.White, if (isPeak) 0.45f else rowFrac * 0.28f)
+                                if (config.visualizerGlow && (isPeak || r >= litRows - 2)) {
+                                    drawRoundRect(
+                                        color = cellColor.copy(alpha = 0.24f * activeAlpha),
+                                        topLeft = Offset(x - 1.5.dp.toPx(), y - 1.dp.toPx()),
+                                        size = Size(blockW + 3.dp.toPx(), blockH + 2.dp.toPx()),
+                                        cornerRadius = corner
+                                    )
+                                }
+                                drawRoundRect(
+                                    color = cellColor.copy(alpha = (if (isPeak) 1f else 0.72f + rowFrac * 0.26f) * activeAlpha),
+                                    topLeft = Offset(x, y),
+                                    size = Size(blockW, blockH),
+                                    cornerRadius = corner
+                                )
+                            }
+                        }
+                    }
+                }
+
+                FullVisualizerStyle.DOT_MATRIX -> {
+                    val cols = bandCount.coerceIn(18, 36)
+                    val slotW = w / cols
+                    val rows = (h / 10.dp.toPx()).toInt().coerceIn(5, 14)
+                    val rowStep = (h - 8.dp.toPx()) / rows.coerceAtLeast(1)
+                    val maxDotR = (minOf(slotW, rowStep) * 0.36f).coerceIn(1.6.dp.toPx(), 4.2.dp.toPx())
+
+                    for (c in 0 until cols) {
+                        val bandIdx = ((c.toFloat() / cols) * bandCount).toInt().coerceIn(0, bandCount - 1)
+                        val t = c.toFloat() / (cols - 1).coerceAtLeast(1)
+                        val col = if (isPlaying) samplePalette(paletteColors, t) else fgSecondary.copy(alpha = 0.42f)
+                        val level = renderedBands[bandIdx]
+                        val x = c * slotW + slotW / 2f
+
+                        for (r in 0 until rows) {
+                            val rowT = r.toFloat() / (rows - 1).coerceAtLeast(1)
+                            val y = h - 5.dp.toPx() - r * rowStep
+                            val lit = (level - rowT * 0.90f).coerceIn(0f, 1f)
+                            if (lit > 0.04f) {
+                                val radius = maxDotR * (0.45f + lit * 0.65f)
+                                val dotColor = lerp(col, Color.White, lit * 0.30f)
+                                if (config.visualizerGlow && lit > 0.35f) {
+                                    drawCircle(
+                                        color = dotColor.copy(alpha = 0.22f * activeAlpha * lit),
+                                        radius = radius * 1.9f,
+                                        center = Offset(x, y)
+                                    )
+                                }
+                                drawCircle(
+                                    color = dotColor.copy(alpha = (0.35f + lit * 0.65f) * activeAlpha),
+                                    radius = radius,
+                                    center = Offset(x, y)
+                                )
+                            } else {
+                                drawCircle(
+                                    color = col.copy(alpha = 0.08f * activeAlpha),
+                                    radius = maxDotR * 0.32f,
+                                    center = Offset(x, y)
+                                )
+                            }
+                        }
+                    }
+                }
+
+                FullVisualizerStyle.DUAL_RIBBON -> {
+                    val stepX = w / (bandCount - 1).coerceAtLeast(1)
+                    val centerY = h * 0.56f
+                    val ampH = h * 0.42f
+
+                    // Upper ribbon path
+                    wavePath.reset()
+                    wavePath2.reset()
+                    waveFillPath.reset()
+                    var prevX = 0f
+                    var prevTopY = centerY
+                    var prevBotY = centerY
+                    for (i in 0 until bandCount) {
+                        val x = i * stepX
+                        val wave = sin(phase * 1.4f + i * 0.42f).toFloat() * h * 0.05f
+                        val spread = (smoothedBands[i] * ampH + 4.dp.toPx()).coerceIn(3.dp.toPx(), h * 0.46f)
+                        val topY = (centerY - spread + wave).coerceIn(3.dp.toPx(), h - 4.dp.toPx())
+                        val botY = (centerY + spread * 0.72f + wave * 0.5f).coerceIn(3.dp.toPx(), h - 2.dp.toPx())
+                        if (i == 0) {
+                            wavePath.moveTo(x, topY)
+                            wavePath2.moveTo(x, botY)
+                        } else {
+                            val cxMid = (prevX + x) * 0.5f
+                            wavePath.cubicTo(cxMid, prevTopY, cxMid, topY, x, topY)
+                            wavePath2.cubicTo(cxMid, prevBotY, cxMid, botY, x, botY)
+                        }
+                        prevX = x
+                        prevTopY = topY
+                        prevBotY = botY
+                    }
+
+                    // Fill ribbon body between upper & lower curves
+                    waveFillPath.addPath(wavePath)
+                    for (i in bandCount - 1 downTo 0) {
+                        val x = i * stepX
+                        val wave = sin(phase * 1.4f + i * 0.42f).toFloat() * h * 0.05f
+                        val spread = (smoothedBands[i] * ampH + 4.dp.toPx()).coerceIn(3.dp.toPx(), h * 0.46f)
+                        val botY = (centerY + spread * 0.72f + wave * 0.5f).coerceIn(3.dp.toPx(), h - 2.dp.toPx())
+                        waveFillPath.lineTo(x, botY)
+                    }
+                    waveFillPath.close()
+
+                    drawPath(
+                        path = waveFillPath,
+                        brush = Brush.horizontalGradient(
+                            paletteColors.map { it.copy(alpha = 0.24f * activeAlpha) }
+                        )
+                    )
+                    if (config.visualizerGlow) {
+                        drawPath(
+                            path = wavePath,
+                            brush = Brush.horizontalGradient(paletteColors.map { it.copy(alpha = 0.34f * activeAlpha) }),
+                            style = Stroke(width = 7.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+                        )
+                        drawPath(
+                            path = wavePath2,
+                            brush = Brush.horizontalGradient(paletteColors.reversed().map { it.copy(alpha = 0.28f * activeAlpha) }),
+                            style = Stroke(width = 6.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+                        )
+                    }
+                    drawPath(
+                        path = wavePath,
+                        brush = Brush.horizontalGradient(
+                            paletteColors.map { lerp(it, Color.White, 0.26f).copy(alpha = 0.96f * activeAlpha) }
+                        ),
+                        style = Stroke(width = 2.4.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+                    )
+                    drawPath(
+                        path = wavePath2,
+                        brush = Brush.horizontalGradient(
+                            paletteColors.reversed().map { lerp(it, Color.White, 0.16f).copy(alpha = 0.86f * activeAlpha) }
+                        ),
+                        style = Stroke(width = 2.0.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+                    )
+                }
+
                 FullVisualizerStyle.OFF -> Unit
             }
 

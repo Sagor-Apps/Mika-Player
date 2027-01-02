@@ -443,8 +443,9 @@ internal fun SettingsSectionCard(
         animationSpec = tween(durationMillis = 260),
         label = "card_highlight_border"
     )
+    val cornerDp = dev.sagor.mika.ui.theme.mikaCornerRadius()
     Surface(
-        shape = dev.sagor.mika.ui.theme.mikaRoundedShape(),
+        shape = RoundedCornerShape(cornerDp),
         color = if (highlighted) {
             MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.25f)
         } else {
@@ -456,17 +457,20 @@ internal fun SettingsSectionCard(
         ),
         modifier = modifier.fillMaxWidth()
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
             SettingsTintedSectionHeader(
                 title = title,
-                accent = MaterialTheme.colorScheme.primary
+                accent = MaterialTheme.colorScheme.primary,
+                cornerRadius = cornerDp
             )
-            content()
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                content()
+            }
         }
     }
 }

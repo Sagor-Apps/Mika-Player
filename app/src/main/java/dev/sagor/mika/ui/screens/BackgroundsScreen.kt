@@ -48,6 +48,7 @@ import androidx.compose.ui.unit.dp
 import dev.sagor.mika.model.AppBackgroundWallpaper
 import dev.sagor.mika.model.AppSettings
 import dev.sagor.mika.model.BackgroundApplyTarget
+import dev.sagor.mika.model.isAnimated
 import dev.sagor.mika.ui.components.AppWallpaperBackground
 import dev.sagor.mika.ui.components.MikaScreenHeader
 import dev.sagor.mika.ui.components.MikaSliderSettingDialog
@@ -61,6 +62,7 @@ import java.util.Locale
 
 private enum class BackgroundFilterCategory(val label: String) {
     ALL("All"),
+    ANIMATED("Animated Background"),
     GRADIENT("Gradient"),
     AMBIENT("Ambient"),
     GEOMETRIC("Geometric"),
@@ -68,6 +70,13 @@ private enum class BackgroundFilterCategory(val label: String) {
 }
 
 private fun classifyBackground(option: AppBackgroundWallpaper): BackgroundFilterCategory = when (option) {
+    AppBackgroundWallpaper.ANIM_AURORA_DRIFT,
+    AppBackgroundWallpaper.ANIM_NEBULA_PULSE,
+    AppBackgroundWallpaper.ANIM_LIQUID_FLOW,
+    AppBackgroundWallpaper.ANIM_BOKEH_FLOAT,
+    AppBackgroundWallpaper.ANIM_COSMIC_WAVES,
+    AppBackgroundWallpaper.ANIM_PRISM_GLOW -> BackgroundFilterCategory.ANIMATED
+
     AppBackgroundWallpaper.GRADIENT_DAWN_MIST,
     AppBackgroundWallpaper.GRADIENT_OCEAN_BREEZE,
     AppBackgroundWallpaper.GRADIENT_LAVENDER_HAZE,
@@ -321,27 +330,7 @@ fun BackgroundsScreen(
                                     onClick = { showBlurDialog = true }
                                 )
                             }
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(48.dp)
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .clickable { onSetAnimated(!settings.appBackgroundAnimated) }
-                                    .padding(horizontal = 4.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Text(
-                                    text = "Seamless animated motion",
-                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                                MikaSwitch(
-                                    checked = settings.appBackgroundAnimated,
-                                    onCheckedChange = onSetAnimated
-                                )
-                            }
-                            AnimatedVisibility(visible = settings.appBackgroundAnimated) {
+                            AnimatedVisibility(visible = settings.appBackgroundWallpaper.isAnimated) {
                                 MikaSliderSettingRow(
                                     title = "Animation speed",
                                     valueText = String.format(Locale.US, "%.1fx", settings.appBackgroundAnimationSpeed),

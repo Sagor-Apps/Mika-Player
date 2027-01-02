@@ -272,6 +272,404 @@ object AudioLabEngine {
         }
     }
 
+    suspend fun speedPitchAudio(
+        context: Context,
+        sourceUri: Uri,
+        outputTitle: String,
+        speedFactor: Float,
+        onProgress: (Float) -> Unit = {}
+    ): Result<AudioLabResult> = withContext(Dispatchers.IO) {
+        runCatching {
+            val safeSpeed = speedFactor.coerceIn(0.5f, 2.5f)
+            val tempDir = File(context.cacheDir, "audio_lab_tmp").apply { mkdirs() }
+            val tempPcm = File(tempDir, "spd_${System.nanoTime()}.pcm")
+            val baseName = sanitizeFileName("${outputTitle}_speed_${String.format(java.util.Locale.US, "%.2fx", safeSpeed)}", "mika_speed")
+            val outWav = File(tempDir, "${baseName}_${System.currentTimeMillis()}.wav")
+            try {
+                val totalBytes = BufferedOutputStream(FileOutputStream(tempPcm), 64 * 1024).use { bos ->
+                    decodeRangeToPcmStream(
+                        context = context,
+                        sourceUri = sourceUri,
+                        output = bos,
+                        startUs = 0L,
+                        endUs = Long.MAX_VALUE,
+                        targetSampleRate = SAMPLE_RATE_TARGET,
+                        targetChannels = CHANNELS_TARGET,
+                        onProgress = { p -> onProgress(p * 0.65f) }
+                    )
+                }
+                if (totalBytes <= 0L) error("No decodable audio data found.")
+                val bytesPerFrame = CHANNELS_TARGET * 2
+                val srcFrames = (totalBytes / bytesPerFrame).toInt()
+                val dstFrames = (srcFrames / safeSpeed).toInt().coerceAtLeast(1)
+                val dstBytes = dstFrames.toLong() * bytesPerFrame
+
+                RandomAccessFile(tempPcm, "r").use { raf ->
+                    val srcData = ByteArray(srcFrames * bytesPerFrame)
+                    raf.readFully(srcData)
+                    val srcBb = ByteBuffer.wrap(srcData).order(ByteOrder.LITTLE_ENDIAN)
+                    BufferedOutputStream(FileOutputStream(outWav), 64 * 1024).use { bos ->
+                        writeWavHeader(bos, SAMPLE_RATE_TARGET, CHANNELS_TARGET, dstBytes)
+                        val chunkFrames = 4096
+                        val outChunk = ByteArray(chunkFrames * bytesPerFrame)
+                        val outBb = ByteBuffer.wrap(outChunk).order(ByteOrder.LITTLE_ENDIAN)
+                        var outFrame = 0
+                        while (outFrame < dstFrames) {
+                            currentCoroutineContext().ensureActive()
+                            val count = min(chunkFrames, dstFrames - outFrame)
+                            outBb.clear()
+                            for (i in 0 until count) {
+                                val srcPos = (outFrame + i) * safeSpeed
+                                val idx0 = srcPos.toInt().coerceIn(0, srcFrames - 1)
+                                val idx1 = (idx0 + 1).coerceIn(0, srcFrames - 1)
+                                val frac = srcPos - idx0
+                                val off0 = idx0 * bytesPerFrame
+                                val off1 = idx1 * bytesPerFrame
+                                for (ch in 0 until CHANNELS_TARGET) {
+                                    val s0 = srcBb.getShort(off0 + ch * 2).toFloat()
+                                    val s1 = srcBb.getShort(off1 + ch * 2).toFloat()
+                                    val interp = s0 + (s1 - s0) * frac
+                                    outBb.putShort(interp.roundToInt().coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort())
+                                }
+                            }
+                            bos.write(outChunk, 0, count * bytesPerFrame)
+                            outFrame += count
+                            onProgress(0.65f + (outFrame.toFloat() / dstFrames.toFloat()).coerceIn(0f, 1f) * 0.30f)
+                        }
+                    }
+                }
+                val durationMs = pcmBytesToDurationMs(dstBytes, SAMPLE_RATE_TARGET, CHANNELS_TARGET)
+                val result = publishToMediaStore(
+                    context = context,
+                    sourceFile = outWav,
+                    displayName = "$baseName.wav",
+                    mimeType = "audio/wav",
+                    durationMs = durationMs,
+                    isRingtone = false
+                )
+                onProgress(1f)
+                result
+            } finally {
+                tempPcm.delete()
+                outWav.delete()
+            }
+        }
+    }
+
+    suspend fun reverseAudio(
+        context: Context,
+        sourceUri: Uri,
+        outputTitle: String,
+        onProgress: (Float) -> Unit = {}
+    ): Result<AudioLabResult> = withContext(Dispatchers.IO) {
+        runCatching {
+            val tempDir = File(context.cacheDir, "audio_lab_tmp").apply { mkdirs() }
+            val tempPcm = File(tempDir, "rev_${System.nanoTime()}.pcm")
+            val baseName = sanitizeFileName("${outputTitle}_reversed", "mika_reversed")
+            val outWav = File(tempDir, "${baseName}_${System.currentTimeMillis()}.wav")
+            try {
+                val totalBytes = BufferedOutputStream(FileOutputStream(tempPcm), 64 * 1024).use { bos ->
+                    decodeRangeToPcmStream(
+                        context = context,
+                        sourceUri = sourceUri,
+                        output = bos,
+                        startUs = 0L,
+                        endUs = Long.MAX_VALUE,
+                        targetSampleRate = SAMPLE_RATE_TARGET,
+                        targetChannels = CHANNELS_TARGET,
+                        onProgress = { p -> onProgress(p * 0.60f) }
+                    )
+                }
+                if (totalBytes <= 0L) error("No decodable audio data found.")
+                val bytesPerFrame = CHANNELS_TARGET * 2
+                val totalFrames = totalBytes / bytesPerFrame
+
+                RandomAccessFile(tempPcm, "r").use { raf ->
+                    BufferedOutputStream(FileOutputStream(outWav), 64 * 1024).use { bos ->
+                        writeWavHeader(bos, SAMPLE_RATE_TARGET, CHANNELS_TARGET, totalFrames * bytesPerFrame)
+                        val chunkFrames = 4096
+                        val inBuf = ByteArray(chunkFrames * bytesPerFrame)
+                        val outBuf = ByteArray(chunkFrames * bytesPerFrame)
+                        var remaining = totalFrames
+                        while (remaining > 0L) {
+                            currentCoroutineContext().ensureActive()
+                            val count = min(chunkFrames.toLong(), remaining).toInt()
+                            val startFrame = remaining - count
+                            val byteLen = count * bytesPerFrame
+                            raf.seek(startFrame * bytesPerFrame)
+                            raf.readFully(inBuf, 0, byteLen)
+                            for (i in 0 until count) {
+                                val srcOff = (count - 1 - i) * bytesPerFrame
+                                val dstOff = i * bytesPerFrame
+                                System.arraycopy(inBuf, srcOff, outBuf, dstOff, bytesPerFrame)
+                            }
+                            bos.write(outBuf, 0, byteLen)
+                            remaining -= count
+                            if (totalFrames > 0L) {
+                                onProgress(0.60f + ((totalFrames - remaining).toFloat() / totalFrames.toFloat()).coerceIn(0f, 1f) * 0.36f)
+                            }
+                        }
+                    }
+                }
+                val durationMs = pcmBytesToDurationMs(totalFrames * bytesPerFrame, SAMPLE_RATE_TARGET, CHANNELS_TARGET)
+                val result = publishToMediaStore(
+                    context = context,
+                    sourceFile = outWav,
+                    displayName = "$baseName.wav",
+                    mimeType = "audio/wav",
+                    durationMs = durationMs,
+                    isRingtone = false
+                )
+                onProgress(1f)
+                result
+            } finally {
+                tempPcm.delete()
+                outWav.delete()
+            }
+        }
+    }
+
+    suspend fun loopExtendAudio(
+        context: Context,
+        sourceUri: Uri,
+        outputTitle: String,
+        loopCount: Int,
+        onProgress: (Float) -> Unit = {}
+    ): Result<AudioLabResult> = withContext(Dispatchers.IO) {
+        runCatching {
+            val safeLoops = loopCount.coerceIn(2, 6)
+            val tempDir = File(context.cacheDir, "audio_lab_tmp").apply { mkdirs() }
+            val tempPcm = File(tempDir, "loop_${System.nanoTime()}.pcm")
+            val baseName = sanitizeFileName("${outputTitle}_loop_${safeLoops}x", "mika_loop")
+            val outWav = File(tempDir, "${baseName}_${System.currentTimeMillis()}.wav")
+            try {
+                val singleBytes = BufferedOutputStream(FileOutputStream(tempPcm), 64 * 1024).use { bos ->
+                    decodeRangeToPcmStream(
+                        context = context,
+                        sourceUri = sourceUri,
+                        output = bos,
+                        startUs = 0L,
+                        endUs = Long.MAX_VALUE,
+                        targetSampleRate = SAMPLE_RATE_TARGET,
+                        targetChannels = CHANNELS_TARGET,
+                        onProgress = { p -> onProgress(p * 0.55f) }
+                    )
+                }
+                if (singleBytes <= 0L) error("No decodable audio data found.")
+                val totalBytes = singleBytes * safeLoops
+                BufferedOutputStream(FileOutputStream(outWav), 64 * 1024).use { bos ->
+                    writeWavHeader(bos, SAMPLE_RATE_TARGET, CHANNELS_TARGET, totalBytes)
+                    val buf = ByteArray(32 * 1024)
+                    repeat(safeLoops) { idx ->
+                        currentCoroutineContext().ensureActive()
+                        FileInputStream(tempPcm).use { fis ->
+                            while (true) {
+                                val r = fis.read(buf)
+                                if (r <= 0) break
+                                bos.write(buf, 0, r)
+                            }
+                        }
+                        onProgress(0.55f + ((idx + 1).toFloat() / safeLoops.toFloat()) * 0.40f)
+                    }
+                }
+                val durationMs = pcmBytesToDurationMs(totalBytes, SAMPLE_RATE_TARGET, CHANNELS_TARGET)
+                val result = publishToMediaStore(
+                    context = context,
+                    sourceFile = outWav,
+                    displayName = "$baseName.wav",
+                    mimeType = "audio/wav",
+                    durationMs = durationMs,
+                    isRingtone = false
+                )
+                onProgress(1f)
+                result
+            } finally {
+                tempPcm.delete()
+                outWav.delete()
+            }
+        }
+    }
+
+    suspend fun trimSilence(
+        context: Context,
+        sourceUri: Uri,
+        outputTitle: String,
+        thresholdDb: Float = -38f,
+        onProgress: (Float) -> Unit = {}
+    ): Result<AudioLabResult> = withContext(Dispatchers.IO) {
+        runCatching {
+            val tempDir = File(context.cacheDir, "audio_lab_tmp").apply { mkdirs() }
+            val tempPcm = File(tempDir, "sil_${System.nanoTime()}.pcm")
+            val baseName = sanitizeFileName("${outputTitle}_trimmed_silence", "mika_no_silence")
+            val outWav = File(tempDir, "${baseName}_${System.currentTimeMillis()}.wav")
+            try {
+                val totalBytes = BufferedOutputStream(FileOutputStream(tempPcm), 64 * 1024).use { bos ->
+                    decodeRangeToPcmStream(
+                        context = context,
+                        sourceUri = sourceUri,
+                        output = bos,
+                        startUs = 0L,
+                        endUs = Long.MAX_VALUE,
+                        targetSampleRate = SAMPLE_RATE_TARGET,
+                        targetChannels = CHANNELS_TARGET,
+                        onProgress = { p -> onProgress(p * 0.55f) }
+                    )
+                }
+                if (totalBytes <= 0L) error("No decodable audio data found.")
+                val bytesPerFrame = CHANNELS_TARGET * 2
+                val totalFrames = totalBytes / bytesPerFrame
+                val thresholdLinear = (10.0.pow(thresholdDb.toDouble() / 20.0) * Short.MAX_VALUE).toInt().coerceIn(50, 8000)
+
+                // Scan head & tail silence bounds
+                var firstActiveFrame = 0L
+                var lastActiveFrame = totalFrames - 1L
+                val scanBuf = ByteArray(16 * 1024)
+                FileInputStream(tempPcm).use { fis ->
+                    var framePos = 0L
+                    var foundFirst = false
+                    while (true) {
+                        val read = fis.read(scanBuf)
+                        if (read <= 0) break
+                        val usable = (read / bytesPerFrame) * bytesPerFrame
+                        val bb = ByteBuffer.wrap(scanBuf, 0, usable).order(ByteOrder.LITTLE_ENDIAN)
+                        var off = 0
+                        while (off < usable) {
+                            val l = abs(bb.short.toInt())
+                            val r = if (CHANNELS_TARGET >= 2) abs(bb.short.toInt()) else l
+                            if (max(l, r) >= thresholdLinear) {
+                                if (!foundFirst) {
+                                    firstActiveFrame = framePos
+                                    foundFirst = true
+                                }
+                                lastActiveFrame = framePos
+                            }
+                            framePos++
+                            off += bytesPerFrame
+                        }
+                    }
+                }
+                val padFrames = (SAMPLE_RATE_TARGET * 0.08).toLong()
+                val startFrame = (firstActiveFrame - padFrames).coerceAtLeast(0L)
+                val endFrame = (lastActiveFrame + padFrames).coerceAtMost(totalFrames - 1L)
+                if (endFrame <= startFrame) error("Track appears completely silent at this threshold.")
+                val outBytes = (endFrame - startFrame + 1L) * bytesPerFrame
+
+                RandomAccessFile(tempPcm, "r").use { raf ->
+                    raf.seek(startFrame * bytesPerFrame)
+                    BufferedOutputStream(FileOutputStream(outWav), 64 * 1024).use { bos ->
+                        writeWavHeader(bos, SAMPLE_RATE_TARGET, CHANNELS_TARGET, outBytes)
+                        var rem = outBytes
+                        while (rem > 0L) {
+                            currentCoroutineContext().ensureActive()
+                            val toRead = min(scanBuf.size.toLong(), rem).toInt()
+                            val r = raf.read(scanBuf, 0, toRead)
+                            if (r <= 0) break
+                            bos.write(scanBuf, 0, r)
+                            rem -= r
+                            onProgress(0.55f + ((outBytes - rem).toFloat() / outBytes.toFloat()).coerceIn(0f, 1f) * 0.40f)
+                        }
+                    }
+                }
+                val durationMs = pcmBytesToDurationMs(outBytes, SAMPLE_RATE_TARGET, CHANNELS_TARGET)
+                val result = publishToMediaStore(
+                    context = context,
+                    sourceFile = outWav,
+                    displayName = "$baseName.wav",
+                    mimeType = "audio/wav",
+                    durationMs = durationMs,
+                    isRingtone = false
+                )
+                onProgress(1f)
+                result
+            } finally {
+                tempPcm.delete()
+                outWav.delete()
+            }
+        }
+    }
+
+    suspend fun bassTrebleTilt(
+        context: Context,
+        sourceUri: Uri,
+        outputTitle: String,
+        bassGainDb: Float,
+        trebleGainDb: Float,
+        onProgress: (Float) -> Unit = {}
+    ): Result<AudioLabResult> = withContext(Dispatchers.IO) {
+        runCatching {
+            val tempDir = File(context.cacheDir, "audio_lab_tmp").apply { mkdirs() }
+            val tempPcm = File(tempDir, "eq_${System.nanoTime()}.pcm")
+            val baseName = sanitizeFileName("${outputTitle}_eq_tone", "mika_eq")
+            val outWav = File(tempDir, "${baseName}_${System.currentTimeMillis()}.wav")
+            try {
+                val totalBytes = BufferedOutputStream(FileOutputStream(tempPcm), 64 * 1024).use { bos ->
+                    decodeRangeToPcmStream(
+                        context = context,
+                        sourceUri = sourceUri,
+                        output = bos,
+                        startUs = 0L,
+                        endUs = Long.MAX_VALUE,
+                        targetSampleRate = SAMPLE_RATE_TARGET,
+                        targetChannels = CHANNELS_TARGET,
+                        onProgress = { p -> onProgress(p * 0.55f) }
+                    )
+                }
+                if (totalBytes <= 0L) error("No decodable audio data found.")
+                val bassBoost = (10.0.pow(bassGainDb.coerceIn(-12f, 12f) / 20.0).toFloat() - 1f)
+                val trebleBoost = (10.0.pow(trebleGainDb.coerceIn(-12f, 12f) / 20.0).toFloat() - 1f)
+                val lpAlpha = 0.045f // ~320 Hz one-pole low-pass cutoff
+                val lpState = FloatArray(CHANNELS_TARGET)
+
+                BufferedOutputStream(FileOutputStream(outWav), 64 * 1024).use { bos ->
+                    writeWavHeader(bos, SAMPLE_RATE_TARGET, CHANNELS_TARGET, totalBytes)
+                    FileInputStream(tempPcm).use { fis ->
+                        val inBuf = ByteArray(16 * 1024)
+                        val outBuf = ByteArray(16 * 1024)
+                        var processed = 0L
+                        val bytesPerFrame = CHANNELS_TARGET * 2
+                        while (true) {
+                            currentCoroutineContext().ensureActive()
+                            val read = fis.read(inBuf)
+                            if (read <= 0) break
+                            val usable = (read / bytesPerFrame) * bytesPerFrame
+                            val inBb = ByteBuffer.wrap(inBuf, 0, usable).order(ByteOrder.LITTLE_ENDIAN)
+                            val outBb = ByteBuffer.wrap(outBuf, 0, usable).order(ByteOrder.LITTLE_ENDIAN)
+                            var off = 0
+                            while (off < usable) {
+                                for (ch in 0 until CHANNELS_TARGET) {
+                                    val x = inBb.short.toFloat()
+                                    val low = lpState[ch] + lpAlpha * (x - lpState[ch])
+                                    lpState[ch] = low
+                                    val high = x - low
+                                    val y = x + low * bassBoost + high * trebleBoost
+                                    outBb.putShort(y.roundToInt().coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort())
+                                }
+                                off += bytesPerFrame
+                            }
+                            bos.write(outBuf, 0, usable)
+                            processed += usable
+                            onProgress(0.55f + (processed.toFloat() / totalBytes.toFloat()).coerceIn(0f, 1f) * 0.40f)
+                        }
+                    }
+                }
+                val durationMs = pcmBytesToDurationMs(totalBytes, SAMPLE_RATE_TARGET, CHANNELS_TARGET)
+                val result = publishToMediaStore(
+                    context = context,
+                    sourceFile = outWav,
+                    displayName = "$baseName.wav",
+                    mimeType = "audio/wav",
+                    durationMs = durationMs,
+                    isRingtone = false
+                )
+                onProgress(1f)
+                result
+            } finally {
+                tempPcm.delete()
+                outWav.delete()
+            }
+        }
+    }
+
     fun canWriteSystemSettings(context: Context): Boolean {
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
             Settings.System.canWrite(context)

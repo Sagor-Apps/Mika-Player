@@ -51,6 +51,7 @@ import dev.sagor.mika.ui.icons.MikaIcons
 import dev.sagor.mika.ui.screens.CompactSlimSlider
 import dev.sagor.mika.ui.screens.settings.components.SettingsDropdownOption
 import dev.sagor.mika.ui.screens.settings.components.SettingsDropdownRow
+import dev.sagor.mika.ui.screens.settings.components.SettingsIconBadge
 import kotlin.math.roundToInt
 
 @Composable
@@ -191,11 +192,9 @@ internal fun SettingsBackgroundPlaybackCard(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Icon(
-                    imageVector = MikaIcons.Clock,
-                    contentDescription = null,
-                    tint = accent.copy(alpha = 0.85f),
-                    modifier = Modifier.size(22.dp)
+                SettingsIconBadge(
+                    icon = MikaIcons.Clock,
+                    tint = accent
                 )
                 Column(
                     modifier = Modifier.weight(1f),
@@ -238,100 +237,36 @@ internal fun SettingsBackgroundPlaybackCard(
             }
 
             AnimatedVisibility(visible = isIdleKillEnabled) {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    val showIdleDialog = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
-                    dev.sagor.mika.ui.components.MikaSliderSettingRow(
-                        title = "Idle timeout",
-                        valueText = "${settings.autoKillIdleMinutes.coerceIn(MIN_AUTO_KILL_IDLE_MINUTES, MAX_AUTO_KILL_IDLE_MINUTES)} min",
+                val showIdleDialog = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+                dev.sagor.mika.ui.components.MikaSliderSettingRow(
+                    title = "Idle timeout",
+                    valueText = "${settings.autoKillIdleMinutes.coerceIn(MIN_AUTO_KILL_IDLE_MINUTES, MAX_AUTO_KILL_IDLE_MINUTES)} min",
+                    accentColor = accent,
+                    onClick = { showIdleDialog.value = true },
+                    modifier = Modifier.testTag("auto_kill_idle_row")
+                )
+                if (showIdleDialog.value) {
+                    dev.sagor.mika.ui.components.MikaSliderSettingDialog(
+                        title = "Idle Timeout",
+                        subtitle = "Automatically stop service after inactivity",
+                        value = settings.autoKillIdleMinutes
+                            .coerceIn(MIN_AUTO_KILL_IDLE_MINUTES, MAX_AUTO_KILL_IDLE_MINUTES)
+                            .toFloat(),
+                        valueRange = MIN_AUTO_KILL_IDLE_MINUTES.toFloat()..MAX_AUTO_KILL_IDLE_MINUTES.toFloat(),
+                        defaultValue = 30f,
+                        formatValue = { "${it.roundToInt()} min" },
+                        presets = listOf(10, 20, 30, 60).map {
+                            dev.sagor.mika.ui.components.SliderPresetOption("${it}m", it.toFloat())
+                        },
                         accentColor = accent,
-                        onClick = { showIdleDialog.value = true },
-                        modifier = Modifier.testTag("auto_kill_idle_row")
+                        onConfirm = { raw ->
+                            val clamped = clampAutoKillIdleMinutes(raw.roundToInt())
+                            idleMinutesInput = clamped.toString()
+                            onSetAutoKillIdleMinutes(clamped)
+                        },
+                        onDismiss = { showIdleDialog.value = false },
+                        testTagPrefix = "auto_kill_idle_dialog"
                     )
-                    if (showIdleDialog.value) {
-                        dev.sagor.mika.ui.components.MikaSliderSettingDialog(
-                            title = "Idle Timeout",
-                            subtitle = "Automatically stop service after inactivity",
-                            value = settings.autoKillIdleMinutes
-                                .coerceIn(MIN_AUTO_KILL_IDLE_MINUTES, MAX_AUTO_KILL_IDLE_MINUTES)
-                                .toFloat(),
-                            valueRange = MIN_AUTO_KILL_IDLE_MINUTES.toFloat()..MAX_AUTO_KILL_IDLE_MINUTES.toFloat(),
-                            defaultValue = 30f,
-                            formatValue = { "${it.roundToInt()} min" },
-                            presets = listOf(10, 20, 30, 60).map {
-                                dev.sagor.mika.ui.components.SliderPresetOption("${it}m", it.toFloat())
-                            },
-                            accentColor = accent,
-                            onConfirm = { raw ->
-                                val clamped = clampAutoKillIdleMinutes(raw.roundToInt())
-                                idleMinutesInput = clamped.toString()
-                                onSetAutoKillIdleMinutes(clamped)
-                            },
-                            onDismiss = { showIdleDialog.value = false },
-                            testTagPrefix = "auto_kill_idle_dialog"
-                        )
-                    }
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        FilledTonalIconButton(
-                            onClick = {
-                                val next = clampAutoKillIdleMinutes(settings.autoKillIdleMinutes - 1)
-                                idleMinutesInput = next.toString()
-                                onSetAutoKillIdleMinutes(next)
-                            },
-                            enabled = settings.autoKillIdleMinutes > MIN_AUTO_KILL_IDLE_MINUTES,
-                            modifier = Modifier
-                                .size(48.dp)
-                                .testTag("auto_kill_idle_minus")
-                        ) {
-                            Icon(
-                                imageVector = MikaIcons.Remove,
-                                contentDescription = stringResource(R.string.settings_auto_kill_idle_decrease_desc)
-                            )
-                        }
-
-                        OutlinedTextField(
-                            value = idleMinutesInput,
-                            onValueChange = { raw ->
-                                val digits = raw.filter { it.isDigit() }.take(3)
-                                idleMinutesInput = digits
-                                digits.toIntOrNull()?.let { parsed ->
-                                    val clamped = clampAutoKillIdleMinutes(parsed)
-                                    onSetAutoKillIdleMinutes(clamped)
-                                }
-                            },
-                            singleLine = true,
-                            label = { Text(stringResource(R.string.settings_auto_kill_idle_minutes_label)) },
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                            textStyle = MaterialTheme.typography.titleMedium.copy(
-                                fontWeight = FontWeight.Bold,
-                                textAlign = TextAlign.Center
-                            ),
-                            modifier = Modifier
-                                .weight(1f)
-                                .testTag("auto_kill_idle_input")
-                        )
-
-                        FilledTonalIconButton(
-                            onClick = {
-                                val next = clampAutoKillIdleMinutes(settings.autoKillIdleMinutes + 1)
-                                idleMinutesInput = next.toString()
-                                onSetAutoKillIdleMinutes(next)
-                            },
-                            enabled = settings.autoKillIdleMinutes < MAX_AUTO_KILL_IDLE_MINUTES,
-                            modifier = Modifier
-                                .size(48.dp)
-                                .testTag("auto_kill_idle_plus")
-                        ) {
-                            Icon(
-                                imageVector = MikaIcons.Add,
-                                contentDescription = stringResource(R.string.settings_auto_kill_idle_increase_desc)
-                            )
-                        }
-                    }
                 }
             }
         }
@@ -357,11 +292,9 @@ private fun BackgroundSwitchRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.85f),
-            modifier = Modifier.size(22.dp)
+        SettingsIconBadge(
+            icon = icon,
+            tint = MaterialTheme.colorScheme.primary
         )
         Text(
             text = title,

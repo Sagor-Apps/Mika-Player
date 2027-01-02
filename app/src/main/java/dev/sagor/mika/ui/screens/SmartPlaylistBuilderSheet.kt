@@ -98,6 +98,7 @@ import dev.sagor.mika.model.smartPlaylistTemplates
 import dev.sagor.mika.ui.components.MikaDropdownMenu
 import dev.sagor.mika.ui.components.MikaDropdownMenuItem
 import dev.sagor.mika.ui.components.MikaReorderableColumn
+import dev.sagor.mika.ui.components.MikaClaySurface
 import dev.sagor.mika.ui.components.TrackArtwork
 import dev.sagor.mika.ui.components.mikaGlassBorderBrush
 import dev.sagor.mika.ui.components.mikaGlassFillBrush
@@ -668,14 +669,15 @@ fun SmartPlaylistBuilderContent(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Surface(
-                        onClick = { showPreviewSheet = true },
-                        shape = RoundedCornerShape(12.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainer,
-                        border = BorderStroke(1.dp, accent.copy(alpha = 0.35f)),
+                    MikaClaySurface(
+                        cornerRadius = 16.dp,
+                        tintColor = accent,
+                        tintStrength = 0.08f,
+                        elevationDp = 6.dp,
                         modifier = Modifier
                             .weight(1f)
                             .heightIn(min = 48.dp)
+                            .clickable { showPreviewSheet = true }
                             .testTag("smart_live_preview_card")
                     ) {
                         Row(
@@ -711,13 +713,14 @@ fun SmartPlaylistBuilderContent(
                         }
                     }
 
-                    Surface(
-                        onClick = { showTemplatesSheet = true },
-                        shape = RoundedCornerShape(12.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
+                    MikaClaySurface(
+                        cornerRadius = 16.dp,
+                        tintColor = accent,
+                        tintStrength = 0.07f,
+                        elevationDp = 6.dp,
                         modifier = Modifier
                             .heightIn(min = 48.dp)
+                            .clickable { showTemplatesSheet = true }
                             .testTag("smart_templates_button")
                     ) {
                         Row(
@@ -797,10 +800,11 @@ fun SmartPlaylistBuilderContent(
 
                     // Groups list
                     if (draft.groups.isEmpty()) {
-                        Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = MaterialTheme.colorScheme.surfaceContainer,
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+                        MikaClaySurface(
+                            cornerRadius = 18.dp,
+                            tintColor = accent,
+                            tintStrength = 0.05f,
+                            elevationDp = 5.dp,
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Text(
@@ -1516,10 +1520,15 @@ private fun RuleGroupCard(
         else -> BorderStroke(1.dp, MaterialTheme.colorScheme.tertiary.copy(alpha = 0.45f))
     }
 
-    Surface(
-        shape = RoundedCornerShape(14.dp),
-        color = depthColor,
-        border = depthBorder,
+    MikaClaySurface(
+        cornerRadius = 18.dp,
+        tintColor = if (depth == 0) accent else MaterialTheme.colorScheme.tertiary,
+        tintStrength = when (depth) {
+            0 -> 0.06f
+            1 -> 0.10f
+            else -> 0.12f
+        },
+        elevationDp = if (depth == 0) 7.dp else 4.dp,
         modifier = Modifier
             .fillMaxWidth()
             .testTag("smart_group_card_$groupTagSuffix")
