@@ -1595,8 +1595,8 @@ fun FullPlayerScreen(
             if (fpConfig.showQuickActionsRow) {
                 Spacer(Modifier.height(if (compactVertical) 2.dp else if (isDesktopPane) (16.dp * heightScale).coerceIn(4.dp, 14.dp) else 16.dp))
 
-                // 5-Icon Quick Action Row: Mood & Rate > Sleep Timer > Play Mode > Speed controller > Like button
-                val hasMarks = song.rating > 0 || song.mood.isNotBlank()
+                // 5-Icon Quick Action Row: Lyrics toggle > Sleep Timer > Play Mode > Speed controller > Like button
+                val hasLyrics = lyrics != null && lyrics.lines.isNotEmpty()
                 val quickIconSize = mikaScaledIcon(
                     if (isDesktopPane) (24.dp * paneScale).coerceIn(17.dp, 24.dp) else 24.dp
                 )
@@ -1624,14 +1624,18 @@ fun FullPlayerScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     MikaTooltipIconButton(
-                        description = "Mood and rate",
-                        onClick = { onRateAndMood(song) },
-                        modifier = quickActionItemModifier("full_player_quick_mood")
+                        description = if (showLyricsMode) "Hide lyrics" else "Show lyrics",
+                        onClick = { showLyricsMode = !showLyricsMode },
+                        modifier = quickActionItemModifier("full_player_quick_lyrics_toggle")
                     ) {
                         Icon(
-                            imageVector = if (song.rating > 0) MikaIcons.StarFilled else MikaIcons.Mood,
-                            contentDescription = "Mood and rate",
-                            tint = if (hasMarks) accent else fgSecondary,
+                            imageVector = MikaIcons.Lyrics,
+                            contentDescription = if (showLyricsMode) "Hide lyrics" else "Show lyrics",
+                            tint = when {
+                                showLyricsMode -> accent
+                                hasLyrics -> fgPrimary.copy(alpha = 0.88f)
+                                else -> fgSecondary
+                            },
                             modifier = Modifier.size(quickIconSize)
                         )
                     }
@@ -2113,11 +2117,11 @@ fun FullPlayerScreen(
                     if (compactVertical) {
                         2.dp
                     } else if (isDesktopPane) {
-                        (20.dp * heightScale).coerceIn(4.dp, 18.dp)
+                        (16.dp * heightScale).coerceIn(4.dp, 14.dp)
                     } else if (fpConfig.showQuickActionsRow) {
-                        22.dp
+                        18.dp
                     } else {
-                        20.dp
+                        16.dp
                     }
                 )
             )
@@ -2202,7 +2206,7 @@ fun FullPlayerScreen(
                 )
             }
 
-            Spacer(Modifier.height(if (compactVertical) 2.dp else if (isDesktopPane) (20.dp * heightScale).coerceIn(4.dp, 18.dp) else 24.dp))
+            Spacer(Modifier.height(if (compactVertical) 2.dp else if (isDesktopPane) (18.dp * heightScale).coerceIn(4.dp, 16.dp) else 22.dp))
 
             // Primary Playback Controls Row (Duration Backward, Previous, Play/Pause, Next, Duration Forward)
             val ctrlScale = fpConfig.controlsScale.coerceIn(0.80f, 1.25f) * (if (isDesktopPane) paneScale else 1f)
@@ -2453,9 +2457,82 @@ fun FullPlayerScreen(
                 }
             }
 
-            // Bottom Utility Bar with frosted rounded dock
-            if (fpConfig.showBottomUtilityBar) {
-                Spacer(Modifier.height(if (compactVertical) 10.dp else if (isDesktopPane) (26.dp * heightScale).coerceIn(10.dp, 26.dp) else 34.dp))
+            // Strictly mutually exclusive bottom slot:
+            // EITHER Full Bottom Visualizer OR Bottom Utility Bar (with optional small pill visualizer).
+            when {
+                fpConfig.isFullVisualizerActive -> {
+                    Spacer(Modifier.height(if (compactVertical) 8.dp else if (isDesktopPane) (24.dp * heightScale).coerceIn(8.dp, 24.dp) else 32.dp))
+                    Box(modifier = Modifier.fillMaxWidth()) {
+                        dev.sagor.mika.ui.components.FullBottomVisualizer(
+                            songId = song.id,
+                            isPlaying = playbackState.isPlaying && isAppForeground,
+                            playbackSpeed = playbackState.playbackSpeed,
+                            config = fpConfig,
+                            accentColor = accent,
+                            secondaryColor = secondaryAccent,
+                            fgSecondary = fgSecondary,
+                            height = if (compactVertical) {
+                                fpConfig.visualizerHeightDp.coerceIn(44, 72).dp
+                            } else if (isDesktopPane) {
+                                (fpConfig.visualizerHeightDp * heightScale).coerceIn(52f, 120f).dp
+                            } else {
+                                fpConfig.visualizerHeightDp.coerceIn(56, 180).dp
+                            },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .combinedClickable(
+                                    onClick = {},
+                                    onLongClick = {
+                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                        showVisualizerMenu = true
+                                    }
+                                )
+                        )
+                        MikaDropdownMenu(
+                            expanded = showVisualizerMenu,
+                            onDismissRequest = { showVisualizerMenu = false }
+                        ) {
+                            dev.sagor.mika.model.FullVisualizerStyle.entries
+                                .filter { it != dev.sagor.mika.model.FullVisualizerStyle.OFF }
+                                .forEach { fvStyle ->
+                                    val selected = fpConfig.fullVisualizerStyle == fvStyle
+                                    MikaDropdownMenuItem(
+                                        selected = selected,
+                                        text = { Text(text = fvStyle.label) },
+                                        trailingIcon = if (selected) {
+                                            { Icon(MikaIcons.Check, null, tint = accent, modifier = Modifier.size(16.dp)) }
+                                        } else null,
+                                        onClick = {
+                                            showVisualizerMenu = false
+                                            onUpdateFullPlayerConfig(
+                                                fpConfig.copy(
+                                                    fullVisualizerStyle = fvStyle,
+                                                    showBottomUtilityBar = false,
+                                                    showVisualizerPill = false
+                                                )
+                                            )
+                                        }
+                                    )
+                                }
+                            MikaDropdownDivider()
+                            MikaDropdownMenuItem(
+                                text = { Text("Turn Off & Show Utility Bar", fontWeight = FontWeight.Bold) },
+                                onClick = {
+                                    showVisualizerMenu = false
+                                    onUpdateFullPlayerConfig(
+                                        fpConfig.copy(
+                                            fullVisualizerStyle = dev.sagor.mika.model.FullVisualizerStyle.OFF,
+                                            showBottomUtilityBar = true,
+                                            showVisualizerPill = true
+                                        )
+                                    )
+                                }
+                            )
+                        }
+                    }
+                }
+                fpConfig.showBottomUtilityBar -> {
+                Spacer(Modifier.height(if (compactVertical) 8.dp else if (isDesktopPane) (24.dp * heightScale).coerceIn(8.dp, 24.dp) else 32.dp))
 
                 val utilityBtnWidth = if (isDesktopPane) (48.dp * paneScale).coerceIn(36.dp, 48.dp) else 48.dp
                 val utilityIconSize = mikaScaledIcon(
@@ -2624,15 +2701,17 @@ fun FullPlayerScreen(
                         }
                     }
                 }
-            } else {
-                Spacer(
-                    Modifier
-                        .then(
-                            if (isDesktopPane) Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom))
-                            else Modifier.navigationBarsPadding()
-                        )
-                        .height(if (isDesktopPane) (16.dp * heightScale).coerceIn(6.dp, 20.dp) else 28.dp)
-                )
+                }
+                else -> {
+                    Spacer(
+                        Modifier
+                            .then(
+                                if (isDesktopPane) Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom))
+                                else Modifier.navigationBarsPadding()
+                            )
+                            .height(if (isDesktopPane) (14.dp * heightScale).coerceIn(6.dp, 18.dp) else 26.dp)
+                    )
+                }
             }
         }
         if (!isDesktopPane) {

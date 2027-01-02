@@ -62,6 +62,22 @@ enum class VisualizerStyle(val label: String) {
     DOT_MATRIX("Dot Matrix")
 }
 
+enum class FullVisualizerStyle(val label: String, val description: String) {
+    OFF("Off", "Show standard bottom utility bar"),
+    BARS("Bars", "Rising frequency bars from bottom edge"),
+    MIRRORED_BARS("Mirrored Bars", "Symmetric double-sided spectrum bars"),
+    WAVES("Waves", "Layered fluid audio-reactive waves"),
+    OUTLINE("Outline", "Crisp glowing frequency contour outline")
+}
+
+enum class VisualizerColorPalette(val label: String) {
+    THEME_ACCENT("Theme Accent"),
+    NEON_AURORA("Neon Aurora"),
+    SUNSET_FIRE("Sunset Fire"),
+    OCEAN_CYBER("Ocean Cyber"),
+    RAINBOW("Rainbow")
+}
+
 const val MAX_BOTTOM_NAV_TABS = 6
 
 enum class BottomNavDest(val label: String) {
@@ -429,14 +445,31 @@ data class FullPlayerConfig(
     val showVisualizerPill: Boolean = true,
     val centerMetadata: Boolean = true,
     val controlsScale: Float = 1.0f,
-    val showShuffleRepeat: Boolean = true
+    val showShuffleRepeat: Boolean = true,
+    val fullVisualizerStyle: FullVisualizerStyle = FullVisualizerStyle.OFF,
+    val visualizerParticles: Boolean = true,
+    val visualizerEdgeLights: Boolean = false,
+    val visualizerGlow: Boolean = true,
+    val visualizerBeatRings: Boolean = false,
+    val visualizerReactiveParticles: Boolean = true,
+    val visualizerColorPalette: VisualizerColorPalette = VisualizerColorPalette.THEME_ACCENT,
+    val visualizerHeightDp: Int = 96,
+    val visualizerIntensity: Float = 1.0f
 ) {
+    val isFullVisualizerActive: Boolean
+        get() = fullVisualizerStyle != FullVisualizerStyle.OFF
+
     fun sanitized(): FullPlayerConfig = copy(
         artworkCornerDp = artworkCornerDp.coerceIn(0, 48),
         artworkBorderDp = artworkBorderDp.coerceIn(0, 14),
         artworkScale = (if (artworkScale.isFinite()) artworkScale else 1.10f).coerceIn(0.6f, 1.5f),
         waveformBarCount = waveformBarCount.coerceIn(40, 120),
-        controlsScale = (if (controlsScale.isFinite()) controlsScale else 1.0f).coerceIn(0.75f, 1.4f)
+        controlsScale = (if (controlsScale.isFinite()) controlsScale else 1.0f).coerceIn(0.75f, 1.4f),
+        visualizerHeightDp = visualizerHeightDp.coerceIn(56, 180),
+        visualizerIntensity = (if (visualizerIntensity.isFinite()) visualizerIntensity else 1.0f).coerceIn(0.4f, 1.8f),
+        // Enforce strict mutual exclusion between Full Bottom Visualizer and Bottom Utility Bar
+        showBottomUtilityBar = if (fullVisualizerStyle != FullVisualizerStyle.OFF) false else showBottomUtilityBar,
+        showVisualizerPill = if (fullVisualizerStyle != FullVisualizerStyle.OFF) false else showVisualizerPill
     )
 }
 

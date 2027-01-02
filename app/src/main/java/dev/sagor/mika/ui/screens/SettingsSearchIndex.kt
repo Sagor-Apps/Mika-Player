@@ -563,6 +563,14 @@ fun buildSettingsSearchCatalog(): List<SettingsSearchItem> = listOf(
         icon = MikaIcons.Palette,
         actionKey = "full_player"
     ),
+    SettingsSearchItem(
+        id = "player_visualizer_section",
+        title = "Visualizer",
+        subtitle = "Bars, mirrored bars, waves, outline, particles, glow, edge lights & beat rings",
+        keywords = "visualizer bars mirrored waves outline particles reactive edge lights glow beat rings color palette bottom utility bar",
+        icon = MikaIcons.Sound,
+        actionKey = "full_player"
+    ),
 
     // Gestures
     SettingsSearchItem(

@@ -687,54 +687,371 @@ fun PlayerSettingsScreen(
             }
 
             item {
-                StudioSectionHeader("AUDIO VISUALIZER STYLE", accent)
+                StudioSectionHeader("VISUALIZER", accent)
                 Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = MaterialTheme.colorScheme.surface
+                    shape = dev.sagor.mika.ui.theme.mikaRoundedShape(),
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
                 ) {
-                    Column(
-                        modifier = Modifier.padding(14.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        SettingsDropdownRow(
-                            title = "Visualizer Style",
-                            selectedValue = draftFull.visualizerStyle,
-                            options = VisualizerStyle.entries.map { vis ->
-                                SettingsDropdownOption(
-                                    value = vis,
-                                    label = vis.label,
-                                    testTag = "visualizer_style_${vis.name.lowercase()}"
+                    Column(modifier = Modifier.padding(vertical = 6.dp)) {
+                        // Mode header + status info
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 14.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            dev.sagor.mika.ui.screens.settings.components.SettingsIconBadge(
+                                icon = MikaIcons.Sound,
+                                tint = accent
+                            )
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "Full Bottom Visualizer",
+                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                    color = MaterialTheme.colorScheme.onSurface
                                 )
-                            },
-                            onSelect = { vis ->
-                                draftFull = draftFull.copy(visualizerStyle = vis)
-                                onUpdateFullPlayerConfig(draftFull)
-                            },
-                            rowTestTag = "visualizer_style_dropdown"
+                                Text(
+                                    text = if (draftFull.isFullVisualizerActive) {
+                                        "Active (${draftFull.fullVisualizerStyle.label}) · Bottom utility bar hidden"
+                                    } else {
+                                        "Pick a style to replace the bottom utility bar"
+                                    },
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            MikaSwitch(
+                                checked = draftFull.isFullVisualizerActive,
+                                onCheckedChange = { enabled ->
+                                    draftFull = if (enabled) {
+                                        draftFull.copy(
+                                            fullVisualizerStyle = if (draftFull.fullVisualizerStyle == dev.sagor.mika.model.FullVisualizerStyle.OFF) {
+                                                dev.sagor.mika.model.FullVisualizerStyle.BARS
+                                            } else {
+                                                draftFull.fullVisualizerStyle
+                                            },
+                                            showBottomUtilityBar = false,
+                                            showVisualizerPill = false
+                                        )
+                                    } else {
+                                        draftFull.copy(
+                                            fullVisualizerStyle = dev.sagor.mika.model.FullVisualizerStyle.OFF,
+                                            showBottomUtilityBar = true,
+                                            showVisualizerPill = true
+                                        )
+                                    }
+                                    onUpdateFullPlayerConfig(draftFull)
+                                },
+                                modifier = Modifier.testTag("full_visualizer_toggle_switch")
+                            )
+                        }
+
+                        // Style chips: Off / Bars / Mirrored Bars / Waves / Outline
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 14.dp, vertical = 4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            dev.sagor.mika.model.FullVisualizerStyle.entries.forEach { fvStyle ->
+                                val selected = draftFull.fullVisualizerStyle == fvStyle
+                                Surface(
+                                    onClick = {
+                                        draftFull = if (fvStyle == dev.sagor.mika.model.FullVisualizerStyle.OFF) {
+                                            draftFull.copy(
+                                                fullVisualizerStyle = fvStyle,
+                                                showBottomUtilityBar = true,
+                                                showVisualizerPill = true
+                                            )
+                                        } else {
+                                            draftFull.copy(
+                                                fullVisualizerStyle = fvStyle,
+                                                showBottomUtilityBar = false,
+                                                showVisualizerPill = false
+                                            )
+                                        }
+                                        onUpdateFullPlayerConfig(draftFull)
+                                    },
+                                    shape = RoundedCornerShape(8.dp),
+                                    color = if (selected) accent.copy(alpha = 0.16f) else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.65f),
+                                    border = BorderStroke(
+                                        1.dp,
+                                        if (selected) accent.copy(alpha = 0.55f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.30f)
+                                    ),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .heightIn(min = 40.dp)
+                                        .testTag("full_visualizer_style_${fvStyle.name.lowercase()}")
+                                ) {
+                                    Box(
+                                        contentAlignment = Alignment.Center,
+                                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp)
+                                    ) {
+                                        Text(
+                                            text = when (fvStyle) {
+                                                dev.sagor.mika.model.FullVisualizerStyle.MIRRORED_BARS -> "Mirror"
+                                                else -> fvStyle.label
+                                            },
+                                            style = MaterialTheme.typography.labelSmall.copy(
+                                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                                            ),
+                                            color = if (selected) accent else MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 1
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        AnimatedVisibility(visible = draftFull.isFullVisualizerActive) {
+                            Column(modifier = Modifier.fillMaxWidth()) {
+                                HorizontalDivider(
+                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+                                    thickness = 0.75.dp,
+                                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.28f)
+                                )
+                                SettingsDropdownRow(
+                                    title = "Color Palette",
+                                    selectedValue = draftFull.visualizerColorPalette,
+                                    options = dev.sagor.mika.model.VisualizerColorPalette.entries.map { pal ->
+                                        SettingsDropdownOption(
+                                            value = pal,
+                                            label = pal.label,
+                                            testTag = "visualizer_palette_${pal.name.lowercase()}"
+                                        )
+                                    },
+                                    onSelect = { pal ->
+                                        draftFull = draftFull.copy(visualizerColorPalette = pal)
+                                        onUpdateFullPlayerConfig(draftFull)
+                                    },
+                                    leadingIcon = MikaIcons.Palette,
+                                    rowTestTag = "visualizer_palette_dropdown",
+                                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)
+                                )
+                                val extraFeatures = listOf(
+                                    Triple("Glow", draftFull.visualizerGlow) { v: Boolean ->
+                                        draftFull = draftFull.copy(visualizerGlow = v)
+                                        onUpdateFullPlayerConfig(draftFull)
+                                    },
+                                    Triple("Particles", draftFull.visualizerParticles) { v: Boolean ->
+                                        draftFull = draftFull.copy(visualizerParticles = v)
+                                        onUpdateFullPlayerConfig(draftFull)
+                                    },
+                                    Triple("Reactive Particles", draftFull.visualizerReactiveParticles) { v: Boolean ->
+                                        draftFull = draftFull.copy(visualizerReactiveParticles = v)
+                                        onUpdateFullPlayerConfig(draftFull)
+                                    },
+                                    Triple("Edge Lights", draftFull.visualizerEdgeLights) { v: Boolean ->
+                                        draftFull = draftFull.copy(visualizerEdgeLights = v)
+                                        onUpdateFullPlayerConfig(draftFull)
+                                    },
+                                    Triple("Beat Rings", draftFull.visualizerBeatRings) { v: Boolean ->
+                                        draftFull = draftFull.copy(visualizerBeatRings = v)
+                                        onUpdateFullPlayerConfig(draftFull)
+                                    }
+                                )
+                                extraFeatures.forEachIndexed { idx, (label, checked, onChange) ->
+                                    if (idx > 0) {
+                                        HorizontalDivider(
+                                            modifier = Modifier.padding(start = 62.dp, end = 14.dp),
+                                            thickness = 0.75.dp,
+                                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.24f)
+                                        )
+                                    }
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clickable { onChange(!checked) }
+                                            .padding(horizontal = 14.dp, vertical = 7.dp)
+                                            .testTag("visualizer_feature_${label.lowercase().replace(" ", "_")}"),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                    ) {
+                                        dev.sagor.mika.ui.screens.settings.components.SettingsIconBadge(
+                                            icon = when {
+                                                label.contains("Glow", true) -> MikaIcons.Sun
+                                                label.contains("Reactive", true) -> MikaIcons.MagicPen
+                                                label.contains("Particle", true) -> MikaIcons.Star
+                                                label.contains("Edge", true) -> MikaIcons.Palette
+                                                label.contains("Ring", true) -> MikaIcons.Disc
+                                                else -> MikaIcons.Sound
+                                            },
+                                            tint = accent
+                                        )
+                                        Text(
+                                            text = label,
+                                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        MikaSwitch(checked = checked, onCheckedChange = onChange)
+                                    }
+                                }
+                                HorizontalDivider(
+                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+                                    thickness = 0.75.dp,
+                                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.28f)
+                                )
+                                StudioInlineSliderGroup(
+                                    items = listOf(
+                                        StudioSliderSpec(
+                                            title = "Visualizer Height",
+                                            valueLabel = "${draftFull.visualizerHeightDp}dp",
+                                            value = draftFull.visualizerHeightDp.toFloat(),
+                                            valueRange = 56f..180f,
+                                            icon = MikaIcons.MiniplayerDismiss,
+                                            onValueChange = {
+                                                draftFull = draftFull.copy(visualizerHeightDp = it.roundToInt().coerceIn(56, 180))
+                                                onUpdateFullPlayerConfig(draftFull)
+                                            }
+                                        ),
+                                        StudioSliderSpec(
+                                            title = "Intensity",
+                                            valueLabel = "${(draftFull.visualizerIntensity * 100).roundToInt()}%",
+                                            value = draftFull.visualizerIntensity.coerceIn(0.4f, 1.8f),
+                                            valueRange = 0.4f..1.8f,
+                                            icon = MikaIcons.Sound,
+                                            onValueChange = {
+                                                draftFull = draftFull.copy(visualizerIntensity = ((it * 20f).roundToInt() / 20f).coerceIn(0.4f, 1.8f))
+                                                onUpdateFullPlayerConfig(draftFull)
+                                            }
+                                        )
+                                    )
+                                )
+                            }
+                        }
+
+                        // Compact built-in utility bar visualizer (mutually exclusive with Full Bottom Visualizer)
+                        HorizontalDivider(
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+                            thickness = 0.75.dp,
+                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
                         )
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clickable {
-                                    val next = !draftFull.showSimpleLyricsInVisualizer
-                                    draftFull = draftFull.copy(showSimpleLyricsInVisualizer = next)
+                                    val enablePill = !draftFull.showVisualizerPill
+                                    draftFull = if (enablePill) {
+                                        draftFull.copy(
+                                            fullVisualizerStyle = dev.sagor.mika.model.FullVisualizerStyle.OFF,
+                                            showBottomUtilityBar = true,
+                                            showVisualizerPill = true
+                                        )
+                                    } else {
+                                        draftFull.copy(showVisualizerPill = false)
+                                    }
                                     onUpdateFullPlayerConfig(draftFull)
-                                },
-                            verticalAlignment = Alignment.CenterVertically
+                                }
+                                .padding(horizontal = 14.dp, vertical = 8.dp)
+                                .testTag("compact_visualizer_pill_row"),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                            Text(
-                                text = "Show Live Lyrics Line inside Visualizer",
-                                style = MaterialTheme.typography.bodyMedium,
-                                fontWeight = FontWeight.SemiBold,
-                                modifier = Modifier.weight(1f)
+                            dev.sagor.mika.ui.screens.settings.components.SettingsIconBadge(
+                                icon = MikaIcons.Sound,
+                                tint = accent
                             )
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "Built-in Utility Bar Visualizer",
+                                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Text(
+                                    text = if (draftFull.isFullVisualizerActive) {
+                                        "Paused while Full Bottom Visualizer is active"
+                                    } else {
+                                        "Compact visualizer pill inside bottom utility bar"
+                                    },
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
                             MikaSwitch(
-                                checked = draftFull.showSimpleLyricsInVisualizer,
-                                onCheckedChange = { v ->
-                                    draftFull = draftFull.copy(showSimpleLyricsInVisualizer = v)
+                                checked = draftFull.showVisualizerPill && !draftFull.isFullVisualizerActive,
+                                onCheckedChange = { enablePill ->
+                                    draftFull = if (enablePill) {
+                                        draftFull.copy(
+                                            fullVisualizerStyle = dev.sagor.mika.model.FullVisualizerStyle.OFF,
+                                            showBottomUtilityBar = true,
+                                            showVisualizerPill = true
+                                        )
+                                    } else {
+                                        draftFull.copy(showVisualizerPill = false)
+                                    }
                                     onUpdateFullPlayerConfig(draftFull)
                                 }
                             )
+                        }
+                        AnimatedVisibility(visible = draftFull.showVisualizerPill && !draftFull.isFullVisualizerActive) {
+                            Column(modifier = Modifier.fillMaxWidth()) {
+                                HorizontalDivider(
+                                    modifier = Modifier.padding(start = 62.dp, end = 14.dp),
+                                    thickness = 0.75.dp,
+                                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.24f)
+                                )
+                                SettingsDropdownRow(
+                                    title = "Compact Visualizer Style",
+                                    selectedValue = draftFull.visualizerStyle,
+                                    options = VisualizerStyle.entries.map { vis ->
+                                        SettingsDropdownOption(
+                                            value = vis,
+                                            label = vis.label,
+                                            testTag = "visualizer_style_${vis.name.lowercase()}"
+                                        )
+                                    },
+                                    onSelect = { vis ->
+                                        draftFull = draftFull.copy(
+                                            visualizerStyle = vis,
+                                            fullVisualizerStyle = dev.sagor.mika.model.FullVisualizerStyle.OFF,
+                                            showBottomUtilityBar = true,
+                                            showVisualizerPill = true
+                                        )
+                                        onUpdateFullPlayerConfig(draftFull)
+                                    },
+                                    leadingIcon = MikaIcons.Sound,
+                                    rowTestTag = "visualizer_style_dropdown",
+                                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)
+                                )
+                                HorizontalDivider(
+                                    modifier = Modifier.padding(start = 62.dp, end = 14.dp),
+                                    thickness = 0.75.dp,
+                                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.24f)
+                                )
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable {
+                                            val next = !draftFull.showSimpleLyricsInVisualizer
+                                            draftFull = draftFull.copy(showSimpleLyricsInVisualizer = next)
+                                            onUpdateFullPlayerConfig(draftFull)
+                                        }
+                                        .padding(horizontal = 14.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                ) {
+                                    dev.sagor.mika.ui.screens.settings.components.SettingsIconBadge(
+                                        icon = MikaIcons.Lyrics,
+                                        tint = accent
+                                    )
+                                    Text(
+                                        text = "Show Live Lyrics Line inside Visualizer",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    MikaSwitch(
+                                        checked = draftFull.showSimpleLyricsInVisualizer,
+                                        onCheckedChange = { v ->
+                                            draftFull = draftFull.copy(showSimpleLyricsInVisualizer = v)
+                                            onUpdateFullPlayerConfig(draftFull)
+                                        }
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -817,12 +1134,15 @@ fun PlayerSettingsScreen(
                             draftFull = draftFull.copy(showSkipChips = v)
                             onUpdateFullPlayerConfig(draftFull)
                         },
-                        Triple("Show Bottom Utility Bar", draftFull.showBottomUtilityBar) { v ->
-                            draftFull = draftFull.copy(showBottomUtilityBar = v)
-                            onUpdateFullPlayerConfig(draftFull)
-                        },
-                        Triple("Show Visualizer Pill", draftFull.showVisualizerPill) { v ->
-                            draftFull = draftFull.copy(showVisualizerPill = v)
+                        Triple("Show Bottom Utility Bar", draftFull.showBottomUtilityBar && !draftFull.isFullVisualizerActive) { v ->
+                            draftFull = if (v) {
+                                draftFull.copy(
+                                    showBottomUtilityBar = true,
+                                    fullVisualizerStyle = dev.sagor.mika.model.FullVisualizerStyle.OFF
+                                )
+                            } else {
+                                draftFull.copy(showBottomUtilityBar = false)
+                            }
                             onUpdateFullPlayerConfig(draftFull)
                         },
                         Triple("Center Song Title & Artist", draftFull.centerMetadata) { v ->
