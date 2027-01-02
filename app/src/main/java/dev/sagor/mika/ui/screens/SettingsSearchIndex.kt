@@ -566,10 +566,18 @@ fun buildSettingsSearchCatalog(): List<SettingsSearchItem> = listOf(
     SettingsSearchItem(
         id = "player_visualizer_section",
         title = "Visualizer",
-        subtitle = "Bars, mirrored bars, waves, outline, particles, glow, edge lights & beat rings",
-        keywords = "visualizer bars mirrored waves outline particles reactive edge lights glow beat rings color palette bottom utility bar",
+        subtitle = "Bars, mirrored bars, waves, outline, particles, glow & color palette",
+        keywords = "visualizer bars mirrored waves outline particles reactive glow color palette bottom utility bar",
         icon = MikaIcons.Sound,
         actionKey = "full_player"
+    ),
+    SettingsSearchItem(
+        id = "qa_audio_lab",
+        title = "Audio Lab",
+        subtitle = "Cut, split, merge, ringtone maker, enhance & format converter",
+        keywords = "audio lab edit cut trim split merge ringtone converter fade boost normalize",
+        icon = MikaIcons.SoundControl,
+        actionKey = "audio_lab"
     ),
 
     // Gestures

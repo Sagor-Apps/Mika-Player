@@ -842,14 +842,6 @@ fun PlayerSettingsScreen(
                                     Triple("Reactive Particles", draftFull.visualizerReactiveParticles) { v: Boolean ->
                                         draftFull = draftFull.copy(visualizerReactiveParticles = v)
                                         onUpdateFullPlayerConfig(draftFull)
-                                    },
-                                    Triple("Edge Lights", draftFull.visualizerEdgeLights) { v: Boolean ->
-                                        draftFull = draftFull.copy(visualizerEdgeLights = v)
-                                        onUpdateFullPlayerConfig(draftFull)
-                                    },
-                                    Triple("Beat Rings", draftFull.visualizerBeatRings) { v: Boolean ->
-                                        draftFull = draftFull.copy(visualizerBeatRings = v)
-                                        onUpdateFullPlayerConfig(draftFull)
                                     }
                                 )
                                 extraFeatures.forEachIndexed { idx, (label, checked, onChange) ->

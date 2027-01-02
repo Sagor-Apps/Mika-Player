@@ -448,10 +448,11 @@ fun SmartPlaylistDetailScreen(
 
                 if (songs.isEmpty()) {
                     item {
-                        Surface(
-                            shape = RoundedCornerShape(16.dp),
-                            color = Color.Transparent,
-                            border = BorderStroke(1.dp, mikaGlassBorderBrush(accentTint = MaterialTheme.colorScheme.primary)),
+                        dev.sagor.mika.ui.components.MikaClaySurface(
+                            cornerRadius = 22.dp,
+                            tintColor = MaterialTheme.colorScheme.primary,
+                            tintStrength = 0.09f,
+                            elevationDp = 7.dp,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(vertical = 12.dp)
@@ -460,7 +461,6 @@ fun SmartPlaylistDetailScreen(
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .background(mikaGlassFillBrush(tintColor = MaterialTheme.colorScheme.primary, tintStrength = 0.08f))
                                     .padding(horizontal = 24.dp, vertical = 28.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.spacedBy(12.dp)

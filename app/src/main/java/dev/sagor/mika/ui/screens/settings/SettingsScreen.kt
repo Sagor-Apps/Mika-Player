@@ -198,6 +198,7 @@ fun SettingsScreen(
     onOpenPlayerBackground: () -> Unit = {},
     onOpenMiniPlayerSettings: () -> Unit = {},
     onOpenPlayerSettings: () -> Unit = {},
+    onOpenAudioLab: () -> Unit = {},
     onSetPickColorsFromWallpaper: (Boolean) -> Unit = {},
     onSetForceMiniPlayerTrackColors: (Boolean) -> Unit = {},
     onSetUsePitchBlack: (Boolean) -> Unit = {},
@@ -713,6 +714,7 @@ fun SettingsScreen(
                         entry.actionKey == "widget" -> onOpenWidgetSettings()
                         entry.actionKey == "backup" -> onOpenBackup()
                         entry.actionKey == "stats" -> onOpenStatistics()
+                        entry.actionKey == "audio_lab" -> onOpenAudioLab()
                         entry.actionKey == "about" -> onOpenAbout()
                     }
                 }
@@ -903,6 +905,7 @@ fun SettingsScreen(
                                                                 entry.actionKey == "player_bg" -> onOpenPlayerBackground()
                                                                 entry.actionKey == "backup" -> onOpenBackup()
                                                                 entry.actionKey == "stats" -> onOpenStatistics()
+                                                                entry.actionKey == "audio_lab" -> onOpenAudioLab()
                                                                 entry.actionKey == "about" -> onOpenAbout()
                                                             }
                                                         },

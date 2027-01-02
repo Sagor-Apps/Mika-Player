@@ -100,6 +100,7 @@ fun MikaNavigationDrawerContent(
     onOpenQueues: () -> Unit = {},
     onOpenLibraryCategory: (LibraryCategoryMode) -> Unit = {},
     onOpenProfile: () -> Unit = {},
+    onOpenAudioLab: () -> Unit = {},
     onOpenAlbums: () -> Unit = { onSelectTab(MainTab.ALBUMS) },
     onOpenArtists: () -> Unit = { onSelectTab(MainTab.ARTISTS) },
     activeDrawerKey: String? = null
@@ -457,6 +458,17 @@ fun MikaNavigationDrawerContent(
                         onOpenStatistics()
                     },
                     testTag = "drawer_stats_item"
+                )
+                DrawerMenuRow(
+                    label = "Audio Lab",
+                    icon = MikaIcons.Waveform,
+                    selected = activeDrawerKey == "audio_lab",
+                    badgeText = null,
+                    onClick = {
+                        onCloseDrawer()
+                        onOpenAudioLab()
+                    },
+                    testTag = "drawer_audio_lab_item"
                 )
                 DrawerMenuRow(
                     label = "Mini Player",

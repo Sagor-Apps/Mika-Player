@@ -880,13 +880,11 @@ fun StatisticsScreen(
 
                     StatsSectionId.LISTENING_CLOCK -> item(key = sectionId.name) {
                         val clockContext = LocalContext.current
-                        Surface(
-                            shape = RoundedCornerShape(22.dp),
-                            color = MaterialTheme.colorScheme.surfaceContainerLow,
-                            border = BorderStroke(
-                                width = 1.dp,
-                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.28f)
-                            ),
+                        dev.sagor.mika.ui.components.MikaClaySurface(
+                            cornerRadius = 22.dp,
+                            tintColor = accent,
+                            tintStrength = 0.08f,
+                            elevationDp = 7.dp,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .testTag("listening_clock_card")

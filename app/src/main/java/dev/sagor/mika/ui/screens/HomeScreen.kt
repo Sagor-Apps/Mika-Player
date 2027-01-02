@@ -454,7 +454,7 @@ fun HomeScreen(
                     item(key = "home_permission_card") {
                         val permissionContext = LocalContext.current
                         MikaGlassSurface(
-                            shape = RoundedCornerShape(24.dp),
+                            shape = mikaRoundedShape(1.2f),
                             tintColor = accent,
                             tintStrength = 0.12f,
                             modifier = Modifier.padding(horizontal = 10.dp)
@@ -624,7 +624,7 @@ fun HomeScreen(
                                     val leadSong = mix.songs.firstOrNull()
                                     Surface(
                                         onClick = { activeMixPopup = mix },
-                                        shape = RoundedCornerShape(22.dp),
+                                        shape = mikaRoundedShape(1.1f),
                                         color = mix.accent.copy(alpha = if (mikaColors.isDark) 0.16f else 0.11f),
                                         border = null,
                                         modifier = Modifier
@@ -640,7 +640,7 @@ fun HomeScreen(
                                             modifier = Modifier
                                                 .fillMaxWidth()
                                                 .height(122.dp)
-                                                .clip(RoundedCornerShape(16.dp))
+                                                .clip(mikaRoundedShape(0.85f))
                                                 .background(mix.accent.copy(alpha = 0.22f))
                                         ) {
                                             if (leadSong != null) {
@@ -796,7 +796,7 @@ fun HomeScreen(
                                     }
                                     Surface(
                                         onClick = { selectedMostPlayedDays = days },
-                                        shape = RoundedCornerShape(12.dp),
+                                        shape = mikaRoundedShape(0.65f),
                                         color = if (selected) accent.copy(alpha = 0.20f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
                                         border = BorderStroke(
                                             1.dp,
@@ -931,7 +931,7 @@ fun HomeScreen(
                                         Box(
                                             modifier = Modifier
                                                 .size(fourUpTileSize)
-                                                .clip(RoundedCornerShape(12.dp))
+                                                .clip(mikaRoundedShape(0.65f))
                                                 .background(MaterialTheme.colorScheme.surfaceVariant),
                                             contentAlignment = Alignment.Center
                                         ) {
@@ -1186,13 +1186,14 @@ private fun HomeCompactQuickButton(
     modifier: Modifier = Modifier
 ) {
     val isDark = LocalMikaColors.current.isDark
+    val cardShape = mikaRoundedShape(0.95f)
     MikaGlassSurface(
-        shape = RoundedCornerShape(16.dp),
+        shape = cardShape,
         tintColor = tint,
         tintStrength = if (isDark) 0.14f else 0.10f,
         modifier = modifier
             .heightIn(min = 66.dp)
-            .clip(RoundedCornerShape(18.dp))
+            .clip(cardShape)
             .clickable(onClick = onClick)
     ) {
         Column(
@@ -1245,7 +1246,7 @@ private fun HomeIconSectionHeader(
                 modifier = Modifier
                     .size(42.dp)
                     .mikaGlass(
-                        shape = RoundedCornerShape(13.dp),
+                        shape = mikaRoundedShape(0.75f),
                         tintColor = primary,
                         tintStrength = if (isDark) 0.26f else 0.18f,
                         borderWidth = 0.dp
@@ -1310,7 +1311,7 @@ private fun HomeArtworkTileCard(
             )
             .padding(bottom = 2.dp)
     ) {
-        val tileShape = RoundedCornerShape(14.dp)
+        val tileShape = mikaRoundedShape(0.80f)
         Box(
             modifier = Modifier
                 .size(tileSize)
@@ -1450,8 +1451,9 @@ private fun HomeThreeRowHorizontalList(
                     val isCurrent = song.id == currentSongId
                     val isSelected = song.id in selectedSongIds
                     val badge = badgeProvider(song)
+                    val rowShape = mikaRoundedShape(0.80f)
                     Surface(
-                        shape = RoundedCornerShape(14.dp),
+                        shape = rowShape,
                         color = when {
                             isSelected -> accent.copy(alpha = 0.16f)
                             isCurrent -> accent.copy(alpha = 0.11f)
@@ -1459,7 +1461,7 @@ private fun HomeThreeRowHorizontalList(
                         },
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(14.dp))
+                            .clip(rowShape)
                             .combinedClickable(
                                 onClick = { onSongClick(song) },
                                 onLongClick = { onSongLongClick(song) }

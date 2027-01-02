@@ -802,21 +802,19 @@ private fun SmartPlaylistCardRow(
     var menuExpanded by remember { mutableStateOf(false) }
     val cardAccent = if (spl.accentArgb != 0L) Color(spl.accentArgb) else MaterialTheme.colorScheme.primary
 
-    Surface(
-        onClick = onOpen,
-        shape = RoundedCornerShape(14.dp),
-        color = Color.Transparent,
-        border = if (isLastPlayed) {
-            BorderStroke(2.dp, MaterialTheme.colorScheme.primary)
-        } else {
-            BorderStroke(if (isPinned) 1.3.dp else 1.dp, mikaGlassBorderBrush(accentTint = cardAccent))
-        },
-        modifier = Modifier.testTag("smart_playlist_card_${spl.id}")
+    dev.sagor.mika.ui.components.MikaClaySurface(
+        cornerRadius = 18.dp,
+        tintColor = cardAccent,
+        tintStrength = if (isLastPlayed) 0.14f else 0.09f,
+        elevationDp = if (isPinned) 8.dp else 6.dp,
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onOpen)
+            .testTag("smart_playlist_card_${spl.id}")
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(mikaGlassFillBrush(tintColor = cardAccent, tintStrength = 0.09f))
                 .padding(horizontal = 12.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -1136,18 +1134,17 @@ private fun SmartPlaylistGridCard(
     onCardClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Surface(
-        onClick = onCardClick,
-        shape = RoundedCornerShape(14.dp),
-        color = Color.Transparent,
-        border = BorderStroke(1.dp, mikaGlassBorderBrush(accentTint = tint)),
-        modifier = modifier
+    dev.sagor.mika.ui.components.MikaClaySurface(
+        cornerRadius = 18.dp,
+        tintColor = tint,
+        tintStrength = 0.11f,
+        elevationDp = 6.dp,
+        modifier = modifier.clickable(onClick = onCardClick)
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(mikaGlassFillBrush(tintColor = tint, tintStrength = 0.14f))
-                .padding(horizontal = 10.dp, vertical = 9.dp),
+                .padding(horizontal = 10.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(9.dp)
         ) {

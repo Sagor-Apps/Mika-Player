@@ -40,6 +40,7 @@ import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.exp
 import kotlin.math.max
+import kotlin.math.pow
 import kotlin.math.sin
 import kotlin.random.Random
 
@@ -55,16 +56,10 @@ private data class VisualizerParticle(
     var isReactive: Boolean
 )
 
-private data class BeatRing(
-    var centerX: Float,
-    var radius: Float,
-    var maxRadius: Float,
-    var alpha: Float,
-    var colorT: Float
-)
-
 /**
  * Full-width audio visualizer rendered flush from the very bottom of the Full Player.
+ * Supports Bars, Mirrored Bars, Waves, and Outline styles with Glow, Particles,
+ * Reactive Particles, and Color Palettes.
  * Strictly mutually exclusive with the Bottom Utility Bar.
  */
 @Composable
@@ -98,25 +93,27 @@ fun FullBottomVisualizer(
     val barSeeds = remember(songId) {
         FloatArray(bandCount) { i ->
             val hash = ((songId * 37L) + (i * 19L)) xor (i.toLong() shl 2)
-            0.22f + (abs(hash % 50) / 100f)
+            0.20f + (abs(hash % 52) / 100f)
         }
     }
 
     val renderedBands = remember { FloatArray(bandCount) { 0.12f } }
+    val smoothedBands = remember { FloatArray(bandCount) { 0.12f } }
     val peakHold = remember { FloatArray(bandCount) { 0.12f } }
+    val peakVelocity = remember { FloatArray(bandCount) { 0f } }
     val particles = remember {
         ArrayList<VisualizerParticle>(96).apply {
             val rng = Random(42)
-            repeat(28) {
+            repeat(32) {
                 add(
                     VisualizerParticle(
                         x = rng.nextFloat(),
                         y = rng.nextFloat(),
-                        vx = (rng.nextFloat() - 0.5f) * 0.04f,
-                        vy = -(0.06f + rng.nextFloat() * 0.12f),
+                        vx = (rng.nextFloat() - 0.5f) * 0.045f,
+                        vy = -(0.06f + rng.nextFloat() * 0.14f),
                         radius = 1.4f + rng.nextFloat() * 2.2f,
                         life = rng.nextFloat() * 1.8f,
-                        maxLife = 1.4f + rng.nextFloat() * 1.6f,
+                        maxLife = 1.5f + rng.nextFloat() * 1.8f,
                         colorT = rng.nextFloat(),
                         isReactive = false
                     )
@@ -124,18 +121,17 @@ fun FullBottomVisualizer(
             }
         }
     }
-    val beatRings = remember { ArrayList<BeatRing>(12) }
     val frameTickState = remember { mutableIntStateOf(0) }
     var phase by remember { mutableFloatStateOf(0f) }
     var bassEnergy by remember { mutableFloatStateOf(0f) }
     var smoothBass by remember { mutableFloatStateOf(0f) }
-    var beatCooldown by remember { mutableFloatStateOf(0f) }
-    var edgePulse by remember { mutableFloatStateOf(0f) }
+    var burstCooldown by remember { mutableFloatStateOf(0f) }
     val rng = remember { Random(System.currentTimeMillis()) }
 
     val wavePath = remember { Path() }
     val waveFillPath = remember { Path() }
     val wavePath2 = remember { Path() }
+    val wavePath3 = remember { Path() }
     val outlinePath = remember { Path() }
 
     LaunchedEffect(isPlaying, songId) {
@@ -152,37 +148,42 @@ fun FullBottomVisualizer(
                 val raw = spectrumState.value
                 val hasReal = isPlaying && raw.any { it > 0.012f }
                 if (isPlaying) {
-                    phase += dt * 4.4f * latestSpeed.coerceIn(0.4f, 2.2f)
+                    phase += dt * 4.0f * latestSpeed.coerceIn(0.4f, 2.2f)
                 }
 
                 var lowSum = 0f
                 val lowEnd = (bandCount / 4).coerceAtLeast(3)
                 for (i in 0 until bandCount) {
                     val target = when {
-                        !isPlaying -> 0.08f + barSeeds[i] * 0.12f
+                        !isPlaying -> 0.09f + barSeeds[i] * 0.14f
                         hasReal -> {
                             val mirroredIdx = if (i < bandCount / 2) {
                                 (bandCount / 2 - 1 - i) * 2
                             } else {
                                 (i - bandCount / 2) * 2 + 1
                             }.coerceIn(0, bandCount - 1)
-                            val realVal = raw[i] * 0.70f + raw[mirroredIdx] * 0.30f
-                            (0.08f + realVal * 0.92f * intensity).coerceIn(0.08f, 1.0f)
+                            val neighborL = raw[(i - 1).coerceAtLeast(0)]
+                            val neighborR = raw[(i + 1).coerceAtMost(bandCount - 1)]
+                            val blended = raw[i] * 0.56f + raw[mirroredIdx] * 0.22f + (neighborL + neighborR) * 0.11f
+                            val shaped = blended.coerceIn(0f, 1f).toDouble().pow(0.85).toFloat()
+                            (0.07f + shaped * 0.93f * intensity).coerceIn(0.07f, 1.0f)
                         }
-                        else -> 0.08f + sin(phase + i * 0.35f).toFloat() * 0.025f
+                        else -> 0.07f + sin(phase * 0.7f + i * 0.35f).toFloat() * 0.02f
                     }
                     if (i < lowEnd) lowSum += target
 
                     val cur = renderedBands[i]
-                    val rate = if (target > cur) 38f else 18f
+                    val rate = if (target > cur) 42f else 15f
                     val alpha = 1f - exp(-rate * dt)
                     val nextVal = cur + (target - cur) * alpha
                     renderedBands[i] = nextVal
 
-                    if (nextVal > peakHold[i]) {
+                    if (nextVal >= peakHold[i]) {
                         peakHold[i] = nextVal
+                        peakVelocity[i] = 0f
                     } else {
-                        peakHold[i] = (peakHold[i] - dt * 0.42f).coerceAtLeast(nextVal)
+                        peakVelocity[i] += dt * 1.15f
+                        peakHold[i] = (peakHold[i] - peakVelocity[i] * dt).coerceAtLeast(nextVal)
                     }
 
                     if (!isPlaying) {
@@ -190,64 +191,43 @@ fun FullBottomVisualizer(
                     }
                 }
 
+                // Spatial smoothing pass so waves & outlines stay silky-smooth
+                for (i in 0 until bandCount) {
+                    val l = renderedBands[(i - 1).coerceAtLeast(0)]
+                    val c = renderedBands[i]
+                    val r = renderedBands[(i + 1).coerceAtMost(bandCount - 1)]
+                    smoothedBands[i] = l * 0.24f + c * 0.52f + r * 0.24f
+                }
+
                 val currentBass = (lowSum / lowEnd).coerceIn(0f, 1f)
                 bassEnergy = currentBass
                 val bassDelta = currentBass - smoothBass
-                smoothBass += bassDelta * (1f - exp(-9f * dt))
-                beatCooldown = (beatCooldown - dt).coerceAtLeast(0f)
-                edgePulse = max(edgePulse - dt * 2.2f, currentBass * if (isPlaying) 1f else 0.25f)
+                smoothBass += bassDelta * (1f - exp(-8f * dt))
+                burstCooldown = (burstCooldown - dt).coerceAtLeast(0f)
 
-                val beatTriggered = isPlaying && hasReal && bassDelta > 0.13f && currentBass > 0.36f && beatCooldown <= 0f
-                if (beatTriggered) {
-                    beatCooldown = 0.22f
-                    edgePulse = 1f
-
-                    if (cfg.visualizerBeatRings && beatRings.size < 10) {
-                        beatRings.add(
-                            BeatRing(
-                                centerX = 0.22f + rng.nextFloat() * 0.56f,
-                                radius = 0.03f,
-                                maxRadius = 0.26f + currentBass * 0.22f,
-                                alpha = 0.72f,
-                                colorT = rng.nextFloat()
+                val energyBurst = isPlaying && hasReal && bassDelta > 0.12f && currentBass > 0.34f && burstCooldown <= 0f
+                if (energyBurst && cfg.visualizerReactiveParticles && particles.size < 92) {
+                    burstCooldown = 0.20f
+                    val burstCount = (5 + (currentBass * 8f).toInt()).coerceIn(5, 13)
+                    repeat(burstCount) {
+                        particles.add(
+                            VisualizerParticle(
+                                x = 0.06f + rng.nextFloat() * 0.88f,
+                                y = 0.78f + rng.nextFloat() * 0.22f,
+                                vx = (rng.nextFloat() - 0.5f) * 0.28f,
+                                vy = -(0.34f + rng.nextFloat() * 0.62f * intensity),
+                                radius = 2.0f + rng.nextFloat() * 3.5f,
+                                life = 0f,
+                                maxLife = 0.60f + rng.nextFloat() * 0.55f,
+                                colorT = rng.nextFloat(),
+                                isReactive = true
                             )
                         )
                     }
-
-                    if (cfg.visualizerReactiveParticles && particles.size < 92) {
-                        val burstCount = (4 + (currentBass * 8f).toInt()).coerceIn(4, 12)
-                        repeat(burstCount) {
-                            particles.add(
-                                VisualizerParticle(
-                                    x = 0.08f + rng.nextFloat() * 0.84f,
-                                    y = 0.78f + rng.nextFloat() * 0.22f,
-                                    vx = (rng.nextFloat() - 0.5f) * 0.26f,
-                                    vy = -(0.32f + rng.nextFloat() * 0.58f * intensity),
-                                    radius = 2.0f + rng.nextFloat() * 3.4f,
-                                    life = 0f,
-                                    maxLife = 0.55f + rng.nextFloat() * 0.55f,
-                                    colorT = rng.nextFloat(),
-                                    isReactive = true
-                                )
-                            )
-                        }
-                    }
                 }
 
-                // Update beat rings
-                var rIdx = beatRings.lastIndex
-                while (rIdx >= 0) {
-                    val ring = beatRings[rIdx]
-                    ring.radius += dt * 0.62f
-                    ring.alpha = (1f - (ring.radius / ring.maxRadius)).coerceIn(0f, 1f) * 0.7f
-                    if (ring.radius >= ring.maxRadius || ring.alpha <= 0.01f) {
-                        beatRings.removeAt(rIdx)
-                    }
-                    rIdx--
-                }
-
-                // Update particles
-                val speedBoost = if (isPlaying) 1f + currentBass * 1.1f else 0.25f
+                // Update ambient & reactive particles
+                val speedBoost = if (isPlaying) 1f + currentBass * 1.15f else 0.22f
                 var pIdx = particles.lastIndex
                 while (pIdx >= 0) {
                     val p = particles[pIdx]
@@ -255,27 +235,25 @@ fun FullBottomVisualizer(
                     p.y += p.vy * dt * (if (p.isReactive) 1f else speedBoost)
                     p.life += dt
                     if (p.isReactive) {
-                        p.vy += dt * 0.48f // subtle gravity on beat bursts
-                        if (p.life >= p.maxLife || p.y < -0.15f || p.y > 1.15f) {
+                        p.vy += dt * 0.45f
+                        if (p.life >= p.maxLife || p.y < -0.18f || p.y > 1.18f) {
                             particles.removeAt(pIdx)
                         }
-                    } else {
-                        if (p.y < -0.08f || p.life >= p.maxLife) {
-                            p.x = rng.nextFloat()
-                            p.y = 1.02f + rng.nextFloat() * 0.12f
-                            p.vx = (rng.nextFloat() - 0.5f) * 0.05f
-                            p.vy = -(0.07f + rng.nextFloat() * 0.15f)
-                            p.life = 0f
-                            p.maxLife = 1.4f + rng.nextFloat() * 1.8f
-                            p.colorT = rng.nextFloat()
-                        }
+                    } else if (p.y < -0.08f || p.life >= p.maxLife) {
+                        p.x = rng.nextFloat()
+                        p.y = 1.02f + rng.nextFloat() * 0.14f
+                        p.vx = (rng.nextFloat() - 0.5f) * 0.05f
+                        p.vy = -(0.07f + rng.nextFloat() * 0.16f)
+                        p.life = 0f
+                        p.maxLife = 1.5f + rng.nextFloat() * 1.9f
+                        p.colorT = rng.nextFloat()
                     }
                     pIdx--
                 }
 
                 frameTickState.intValue++
             }
-            if (!isPlaying && maxIdleDelta < 0.002f && beatRings.isEmpty()) {
+            if (!isPlaying && maxIdleDelta < 0.002f) {
                 break
             }
         }
@@ -296,220 +274,248 @@ fun FullBottomVisualizer(
             @Suppress("UNUSED_EXPRESSION")
             frameTickState.intValue
 
-            val activeAlpha = if (isPlaying) 1f else 0.48f
+            val activeAlpha = if (isPlaying) 1f else 0.50f
 
-            // Ambient bottom edge glow / side edge lights
-            if (config.visualizerEdgeLights) {
-                val leftColor = samplePalette(paletteColors, 0.08f)
-                val rightColor = samplePalette(paletteColors, 0.92f)
-                val pulseA = (0.14f + edgePulse * 0.36f) * activeAlpha
-                drawRect(
-                    brush = Brush.horizontalGradient(
-                        0f to leftColor.copy(alpha = pulseA),
-                        0.28f to Color.Transparent,
-                        0.72f to Color.Transparent,
-                        1f to rightColor.copy(alpha = pulseA)
-                    ),
-                    size = Size(w, h)
-                )
-                drawRect(
-                    brush = Brush.verticalGradient(
-                        0f to Color.Transparent,
-                        0.55f to Color.Transparent,
-                        1f to samplePalette(paletteColors, 0.5f).copy(alpha = pulseA * 0.9f)
-                    ),
-                    size = Size(w, h)
-                )
-            }
-
-            // Soft bottom floor glow
+            // Soft luminous floor wash when glow is enabled
             if (config.visualizerGlow) {
                 drawRect(
                     brush = Brush.verticalGradient(
                         0f to Color.Transparent,
-                        0.45f to samplePalette(paletteColors, 0.35f).copy(alpha = (0.05f + bassEnergy * 0.08f) * activeAlpha),
-                        1f to samplePalette(paletteColors, 0.65f).copy(alpha = (0.14f + bassEnergy * 0.22f) * activeAlpha)
+                        0.40f to samplePalette(paletteColors, 0.25f).copy(alpha = (0.04f + bassEnergy * 0.09f) * activeAlpha),
+                        1f to samplePalette(paletteColors, 0.72f).copy(alpha = (0.16f + bassEnergy * 0.24f) * activeAlpha)
                     ),
                     size = Size(w, h)
                 )
             }
 
-            // Expanding beat rings
-            if (config.visualizerBeatRings && beatRings.isNotEmpty()) {
-                val ringAnchorY = h * 0.72f
-                beatRings.forEach { ring ->
-                    val ringColor = samplePalette(paletteColors, ring.colorT)
-                    val radiusPx = ring.radius * w.coerceAtMost(h * 3.2f)
-                    drawCircle(
-                        color = ringColor.copy(alpha = ring.alpha * activeAlpha),
-                        radius = radiusPx,
-                        center = Offset(ring.centerX * w, ringAnchorY),
-                        style = Stroke(width = 2.dp.toPx())
-                    )
-                    if (config.visualizerGlow) {
-                        drawCircle(
-                            color = ringColor.copy(alpha = ring.alpha * 0.32f * activeAlpha),
-                            radius = radiusPx,
-                            center = Offset(ring.centerX * w, ringAnchorY),
-                            style = Stroke(width = 6.dp.toPx())
-                        )
-                    }
-                }
-            }
-
-            // Primary full visualizer geometry
             when (style) {
                 FullVisualizerStyle.BARS -> {
                     val slotW = w / bandCount
-                    val barW = (slotW * 0.62f).coerceIn(2.dp.toPx(), 10.dp.toPx())
+                    val barW = (slotW * 0.64f).coerceIn(2.2.dp.toPx(), 10.dp.toPx())
                     val corner = CornerRadius(barW / 2f, barW / 2f)
-                    val usableH = h * 0.90f
+                    val usableH = h * 0.88f
+                    val baseLineY = h - 3.dp.toPx()
+
                     for (i in 0 until bandCount) {
                         val t = i.toFloat() / (bandCount - 1).coerceAtLeast(1)
-                        val col = if (isPlaying) samplePalette(paletteColors, t) else fgSecondary.copy(alpha = 0.45f)
+                        val col = if (isPlaying) samplePalette(paletteColors, t) else fgSecondary.copy(alpha = 0.48f)
+                        val brightCol = lerp(col, Color.White, 0.28f)
                         val barH = (renderedBands[i] * usableH).coerceAtLeast(3.dp.toPx())
                         val x = i * slotW + (slotW - barW) / 2f
-                        val topY = h - barH
+                        val topY = baseLineY - barH
 
                         if (config.visualizerGlow) {
                             drawRoundRect(
-                                color = col.copy(alpha = 0.24f * activeAlpha),
-                                topLeft = Offset(x - 1.5.dp.toPx(), topY - 2.dp.toPx()),
-                                size = Size(barW + 3.dp.toPx(), barH + 2.dp.toPx()),
-                                cornerRadius = corner
+                                color = col.copy(alpha = 0.22f * activeAlpha),
+                                topLeft = Offset(x - 1.8.dp.toPx(), topY - 2.5.dp.toPx()),
+                                size = Size(barW + 3.6.dp.toPx(), barH + 5.dp.toPx()),
+                                cornerRadius = CornerRadius(barW, barW)
                             )
                         }
 
                         drawRoundRect(
                             brush = Brush.verticalGradient(
-                                0f to col.copy(alpha = 0.98f * activeAlpha),
-                                0.72f to col.copy(alpha = 0.76f * activeAlpha),
-                                1f to col.copy(alpha = 0.34f * activeAlpha),
+                                0f to brightCol.copy(alpha = 0.98f * activeAlpha),
+                                0.35f to col.copy(alpha = 0.92f * activeAlpha),
+                                1f to col.copy(alpha = 0.28f * activeAlpha),
                                 startY = topY,
                                 endY = h
                             ),
                             topLeft = Offset(x, topY),
-                            size = Size(barW, barH),
+                            size = Size(barW, barH + 3.dp.toPx()),
                             cornerRadius = corner
                         )
 
-                        // Floating peak cap
-                        val peakY = (h - peakHold[i] * usableH - 4.dp.toPx()).coerceIn(2.dp.toPx(), h - 4.dp.toPx())
+                        // Smooth gravity-decay peak cap
+                        val peakY = (baseLineY - peakHold[i] * usableH - 4.5.dp.toPx()).coerceIn(2.dp.toPx(), baseLineY - 4.dp.toPx())
                         drawRoundRect(
-                            color = (if (isPlaying) col else fgSecondary).copy(alpha = 0.85f * activeAlpha),
+                            color = (if (isPlaying) brightCol else fgSecondary).copy(alpha = 0.90f * activeAlpha),
                             topLeft = Offset(x, peakY),
-                            size = Size(barW, 2.2.dp.toPx()),
-                            cornerRadius = CornerRadius(1.5.dp.toPx(), 1.5.dp.toPx())
+                            size = Size(barW, 2.4.dp.toPx()),
+                            cornerRadius = CornerRadius(2.dp.toPx(), 2.dp.toPx())
                         )
                     }
                 }
 
                 FullVisualizerStyle.MIRRORED_BARS -> {
                     val slotW = w / bandCount
-                    val barW = (slotW * 0.60f).coerceIn(2.dp.toPx(), 9.dp.toPx())
+                    val barW = (slotW * 0.62f).coerceIn(2.2.dp.toPx(), 9.dp.toPx())
                     val corner = CornerRadius(barW / 2f, barW / 2f)
                     val centerY = h * 0.56f
-                    val halfMax = h * 0.41f
+                    val maxUp = h * 0.43f
+                    val maxDown = h * 0.34f
 
-                    // Subtle center horizon line
+                    // Glowing horizon axis
                     drawLine(
-                        color = samplePalette(paletteColors, 0.5f).copy(alpha = 0.22f * activeAlpha),
+                        brush = Brush.horizontalGradient(
+                            paletteColors.map { it.copy(alpha = 0.32f * activeAlpha) }
+                        ),
                         start = Offset(0f, centerY),
                         end = Offset(w, centerY),
-                        strokeWidth = 1.dp.toPx()
+                        strokeWidth = 1.2.dp.toPx()
                     )
 
                     for (i in 0 until bandCount) {
                         val t = i.toFloat() / (bandCount - 1).coerceAtLeast(1)
-                        val col = if (isPlaying) samplePalette(paletteColors, t) else fgSecondary.copy(alpha = 0.45f)
-                        val upH = (renderedBands[i] * halfMax).coerceAtLeast(2.dp.toPx())
-                        val downH = (renderedBands[i] * halfMax * 0.72f).coerceAtLeast(2.dp.toPx())
+                        val col = if (isPlaying) samplePalette(paletteColors, t) else fgSecondary.copy(alpha = 0.48f)
+                        val brightCol = lerp(col, Color.White, 0.25f)
+                        val upH = (renderedBands[i] * maxUp).coerceAtLeast(2.dp.toPx())
+                        val downH = (renderedBands[i] * maxDown).coerceAtLeast(2.dp.toPx())
                         val x = i * slotW + (slotW - barW) / 2f
 
                         if (config.visualizerGlow) {
                             drawRoundRect(
                                 color = col.copy(alpha = 0.22f * activeAlpha),
-                                topLeft = Offset(x - 1.5.dp.toPx(), centerY - upH - 1.dp.toPx()),
-                                size = Size(barW + 3.dp.toPx(), upH + downH + 2.dp.toPx()),
+                                topLeft = Offset(x - 1.6.dp.toPx(), centerY - upH - 1.5.dp.toPx()),
+                                size = Size(barW + 3.2.dp.toPx(), upH + downH + 3.dp.toPx()),
                                 cornerRadius = corner
                             )
                         }
-                        // Upper bar
+                        // Upper rising bar
                         drawRoundRect(
-                            color = col.copy(alpha = 0.94f * activeAlpha),
+                            brush = Brush.verticalGradient(
+                                0f to brightCol.copy(alpha = 0.98f * activeAlpha),
+                                1f to col.copy(alpha = 0.72f * activeAlpha),
+                                startY = centerY - upH,
+                                endY = centerY
+                            ),
                             topLeft = Offset(x, centerY - upH),
                             size = Size(barW, upH),
                             cornerRadius = corner
                         )
-                        // Mirrored lower reflection bar
+                        // Lower mirrored reflection bar
                         drawRoundRect(
-                            color = col.copy(alpha = 0.42f * activeAlpha),
+                            brush = Brush.verticalGradient(
+                                0f to col.copy(alpha = 0.54f * activeAlpha),
+                                1f to col.copy(alpha = 0.14f * activeAlpha),
+                                startY = centerY + 1.5.dp.toPx(),
+                                endY = centerY + downH
+                            ),
                             topLeft = Offset(x, centerY + 1.5.dp.toPx()),
                             size = Size(barW, downH),
                             cornerRadius = corner
+                        )
+                        // Crisp peak cap above upper bar
+                        val peakY = (centerY - peakHold[i] * maxUp - 3.dp.toPx()).coerceAtLeast(1.5.dp.toPx())
+                        drawRoundRect(
+                            color = brightCol.copy(alpha = 0.80f * activeAlpha),
+                            topLeft = Offset(x, peakY),
+                            size = Size(barW, 1.8.dp.toPx()),
+                            cornerRadius = CornerRadius(1.5.dp.toPx(), 1.5.dp.toPx())
                         )
                     }
                 }
 
                 FullVisualizerStyle.WAVES -> {
                     val stepX = w / (bandCount - 1).coerceAtLeast(1)
-                    val baseBrush = Brush.horizontalGradient(
-                        paletteColors.map { it.copy(alpha = 0.92f * activeAlpha) }
-                    )
-                    val fillBrush = Brush.verticalGradient(
-                        0f to samplePalette(paletteColors, 0.35f).copy(alpha = 0.46f * activeAlpha),
-                        0.6f to samplePalette(paletteColors, 0.72f).copy(alpha = 0.24f * activeAlpha),
-                        1f to samplePalette(paletteColors, 0.5f).copy(alpha = 0.06f * activeAlpha)
-                    )
 
-                    // Background harmonic wave
-                    wavePath2.reset()
-                    for (i in 0 until bandCount) {
-                        val x = i * stepX
-                        val revIdx = (bandCount - 1 - i).coerceIn(0, bandCount - 1)
-                        val waveOffset = sin(phase * 0.9f + i * 0.42f).toFloat() * h * 0.06f
-                        val y = (h - (renderedBands[revIdx] * h * 0.62f + h * 0.14f) + waveOffset)
-                            .coerceIn(6.dp.toPx(), h - 2.dp.toPx())
-                        if (i == 0) wavePath2.moveTo(x, y)
-                        else {
-                            val prevX = (i - 1) * stepX
-                            val prevRev = (bandCount - i).coerceIn(0, bandCount - 1)
-                            val prevOff = sin(phase * 0.9f + (i - 1) * 0.42f).toFloat() * h * 0.06f
-                            val prevY = (h - (renderedBands[prevRev] * h * 0.62f + h * 0.14f) + prevOff)
-                                .coerceIn(6.dp.toPx(), h - 2.dp.toPx())
-                            wavePath2.cubicTo(
-                                (prevX + x) * 0.5f, prevY,
-                                (prevX + x) * 0.5f, y,
-                                x, y
-                            )
+                    // Helper to build silky cubic Bezier wave
+                    fun buildWave(targetPath: Path, ampScale: Float, baseFrac: Float, freq: Float, speedMul: Float, reverse: Boolean, phaseOff: Float) {
+                        targetPath.reset()
+                        var prevX = 0f
+                        var prevY = 0f
+                        for (i in 0 until bandCount) {
+                            val idx = if (reverse) (bandCount - 1 - i) else i
+                            val x = i * stepX
+                            val ripple = sin(phase * speedMul + i * freq + phaseOff).toFloat() * h * 0.045f
+                            val y = (h - (smoothedBands[idx] * h * ampScale + h * baseFrac) + ripple)
+                                .coerceIn(4.dp.toPx(), h - 2.dp.toPx())
+                            if (i == 0) targetPath.moveTo(x, y)
+                            else {
+                                val cx = (prevX + x) * 0.5f
+                                targetPath.cubicTo(cx, prevY, cx, y, x, y)
+                            }
+                            prevX = x
+                            prevY = y
                         }
                     }
-                    wavePath2.lineTo(w, h)
-                    wavePath2.lineTo(0f, h)
-                    wavePath2.close()
+
+                    // Layer 3: Deep harmonic wave
+                    buildWave(wavePath3, 0.56f, 0.16f, 0.38f, 0.65f, true, 1.4f)
+                    wavePath3.lineTo(w, h); wavePath3.lineTo(0f, h); wavePath3.close()
                     drawPath(
-                        path = wavePath2,
+                        path = wavePath3,
                         brush = Brush.horizontalGradient(
-                            paletteColors.map { it.copy(alpha = 0.22f * activeAlpha) }
+                            paletteColors.reversed().map { it.copy(alpha = 0.16f * activeAlpha) }
                         )
                     )
 
-                    // Primary fluid wave
-                    wavePath.reset()
+                    // Layer 2: Mid ribbon wave
+                    buildWave(wavePath2, 0.68f, 0.12f, 0.34f, 0.90f, true, 0.4f)
+                    wavePath2.lineTo(w, h); wavePath2.lineTo(0f, h); wavePath2.close()
+                    drawPath(
+                        path = wavePath2,
+                        brush = Brush.horizontalGradient(
+                            paletteColors.map { it.copy(alpha = 0.24f * activeAlpha) }
+                        )
+                    )
+
+                    // Layer 1: Primary foreground fluid wave
+                    buildWave(wavePath, 0.80f, 0.08f, 0.30f, 1.15f, false, 0f)
                     waveFillPath.reset()
+                    waveFillPath.addPath(wavePath)
+                    waveFillPath.lineTo(w, h)
+                    waveFillPath.lineTo(0f, h)
+                    waveFillPath.close()
+
+                    drawPath(
+                        path = waveFillPath,
+                        brush = Brush.verticalGradient(
+                            0f to samplePalette(paletteColors, 0.35f).copy(alpha = 0.48f * activeAlpha),
+                            0.55f to samplePalette(paletteColors, 0.72f).copy(alpha = 0.22f * activeAlpha),
+                            1f to samplePalette(paletteColors, 0.50f).copy(alpha = 0.05f * activeAlpha)
+                        )
+                    )
+                    if (config.visualizerGlow) {
+                        drawPath(
+                            path = wavePath,
+                            brush = Brush.horizontalGradient(
+                                paletteColors.map { it.copy(alpha = 0.34f * activeAlpha) }
+                            ),
+                            style = Stroke(width = 8.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+                        )
+                    }
+                    drawPath(
+                        path = wavePath,
+                        brush = Brush.horizontalGradient(
+                            paletteColors.map { lerp(it, Color.White, 0.22f).copy(alpha = 0.96f * activeAlpha) }
+                        ),
+                        style = Stroke(width = 2.4.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+                    )
+                }
+
+                FullVisualizerStyle.OUTLINE -> {
+                    val stepX = w / (bandCount - 1).coerceAtLeast(1)
+                    outlinePath.reset()
+                    waveFillPath.reset()
+
+                    // Subtle vertical equalizer hairlines under the contour
+                    for (i in 0 until bandCount step 2) {
+                        val x = i * stepX
+                        val y = (h - (smoothedBands[i] * h * 0.84f + h * 0.08f))
+                            .coerceIn(4.dp.toPx(), h - 2.dp.toPx())
+                        val t = i.toFloat() / (bandCount - 1).coerceAtLeast(1)
+                        val lineCol = samplePalette(paletteColors, t)
+                        drawLine(
+                            color = lineCol.copy(alpha = 0.16f * activeAlpha),
+                            start = Offset(x, y),
+                            end = Offset(x, h),
+                            strokeWidth = 1.dp.toPx()
+                        )
+                    }
+
                     var prevX = 0f
                     var prevY = 0f
                     for (i in 0 until bandCount) {
                         val x = i * stepX
-                        val ripple = sin(phase + i * 0.34f).toFloat() * h * 0.04f
-                        val y = (h - (renderedBands[i] * h * 0.78f + h * 0.10f) + ripple)
+                        val y = (h - (smoothedBands[i] * h * 0.84f + h * 0.08f))
                             .coerceIn(4.dp.toPx(), h - 2.dp.toPx())
                         if (i == 0) {
-                            wavePath.moveTo(x, y)
+                            outlinePath.moveTo(x, y)
                             waveFillPath.moveTo(x, y)
                         } else {
                             val cx = (prevX + x) * 0.5f
-                            wavePath.cubicTo(cx, prevY, cx, y, x, y)
+                            outlinePath.cubicTo(cx, prevY, cx, y, x, y)
                             waveFillPath.cubicTo(cx, prevY, cx, y, x, y)
                         }
                         prevX = x
@@ -519,47 +525,11 @@ fun FullBottomVisualizer(
                     waveFillPath.lineTo(0f, h)
                     waveFillPath.close()
 
-                    drawPath(path = waveFillPath, brush = fillBrush)
-                    if (config.visualizerGlow) {
-                        drawPath(
-                            path = wavePath,
-                            brush = Brush.horizontalGradient(
-                                paletteColors.map { it.copy(alpha = 0.30f * activeAlpha) }
-                            ),
-                            style = Stroke(width = 7.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
-                        )
-                    }
-                    drawPath(
-                        path = wavePath,
-                        brush = baseBrush,
-                        style = Stroke(width = 2.4.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
-                    )
-                }
-
-                FullVisualizerStyle.OUTLINE -> {
-                    val stepX = w / (bandCount - 1).coerceAtLeast(1)
-                    outlinePath.reset()
-                    waveFillPath.reset()
-                    for (i in 0 until bandCount) {
-                        val x = i * stepX
-                        val y = (h - (renderedBands[i] * h * 0.84f + h * 0.08f))
-                            .coerceIn(4.dp.toPx(), h - 2.dp.toPx())
-                        if (i == 0) {
-                            outlinePath.moveTo(x, y)
-                            waveFillPath.moveTo(x, y)
-                        } else {
-                            outlinePath.lineTo(x, y)
-                            waveFillPath.lineTo(x, y)
-                        }
-                    }
-                    waveFillPath.lineTo(w, h)
-                    waveFillPath.lineTo(0f, h)
-                    waveFillPath.close()
-
                     drawPath(
                         path = waveFillPath,
                         brush = Brush.verticalGradient(
-                            0f to samplePalette(paletteColors, 0.4f).copy(alpha = 0.22f * activeAlpha),
+                            0f to samplePalette(paletteColors, 0.42f).copy(alpha = 0.28f * activeAlpha),
+                            0.72f to samplePalette(paletteColors, 0.65f).copy(alpha = 0.08f * activeAlpha),
                             1f to Color.Transparent
                         )
                     )
@@ -567,28 +537,28 @@ fun FullBottomVisualizer(
                         drawPath(
                             path = outlinePath,
                             brush = Brush.horizontalGradient(
-                                paletteColors.map { it.copy(alpha = 0.36f * activeAlpha) }
+                                paletteColors.map { it.copy(alpha = 0.38f * activeAlpha) }
                             ),
-                            style = Stroke(width = 6.5.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+                            style = Stroke(width = 7.5.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
                         )
                     }
                     drawPath(
                         path = outlinePath,
                         brush = Brush.horizontalGradient(
-                            paletteColors.map { it.copy(alpha = 0.98f * activeAlpha) }
+                            paletteColors.map { lerp(it, Color.White, 0.24f).copy(alpha = 0.98f * activeAlpha) }
                         ),
-                        style = Stroke(width = 2.2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+                        style = Stroke(width = 2.4.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
                     )
-                    // Subtle luminous vertex nodes along peaks
+                    // Luminous crest nodes
                     for (i in 0 until bandCount step 2) {
                         val x = i * stepX
-                        val y = (h - (renderedBands[i] * h * 0.84f + h * 0.08f))
+                        val y = (h - (smoothedBands[i] * h * 0.84f + h * 0.08f))
                             .coerceIn(4.dp.toPx(), h - 2.dp.toPx())
                         val t = i.toFloat() / (bandCount - 1).coerceAtLeast(1)
-                        val nodeColor = samplePalette(paletteColors, t)
+                        val nodeColor = lerp(samplePalette(paletteColors, t), Color.White, 0.32f)
                         drawCircle(
-                            color = nodeColor.copy(alpha = (0.55f + renderedBands[i] * 0.45f) * activeAlpha),
-                            radius = 2.2.dp.toPx(),
+                            color = nodeColor.copy(alpha = (0.55f + smoothedBands[i] * 0.45f) * activeAlpha),
+                            radius = (1.8f + smoothedBands[i] * 1.4f).dp.toPx(),
                             center = Offset(x, y)
                         )
                     }
@@ -608,16 +578,16 @@ fun FullBottomVisualizer(
                     val fade = if (p.isReactive) {
                         (1f - lifeFraction) * 0.92f
                     } else {
-                        sin(lifeFraction * PI).toFloat().coerceIn(0f, 1f) * 0.65f
+                        sin(lifeFraction * PI).toFloat().coerceIn(0f, 1f) * 0.68f
                     }
-                    val pColor = samplePalette(paletteColors, p.colorT)
+                    val pColor = lerp(samplePalette(paletteColors, p.colorT), Color.White, if (p.isReactive) 0.28f else 0.14f)
                     val px = p.x.coerceIn(0f, 1f) * w
                     val py = p.y * h
-                    val r = p.radius * dpScaleFactor(density) * (if (p.isReactive) (1f + bassEnergy * 0.45f) else 1f)
+                    val r = p.radius * dpScaleFactor(density) * (if (p.isReactive) (1f + bassEnergy * 0.48f) else 1f)
                     if (config.visualizerGlow) {
                         drawCircle(
-                            color = pColor.copy(alpha = fade * 0.30f * activeAlpha),
-                            radius = r * 2.1f,
+                            color = pColor.copy(alpha = fade * 0.32f * activeAlpha),
+                            radius = r * 2.2f,
                             center = Offset(px, py)
                         )
                     }

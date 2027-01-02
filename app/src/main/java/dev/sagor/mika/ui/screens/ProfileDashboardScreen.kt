@@ -59,7 +59,7 @@ import dev.sagor.mika.model.AppSettings
 import dev.sagor.mika.model.LibraryStats
 import dev.sagor.mika.model.ListeningAnalyticsData
 import dev.sagor.mika.model.Song
-import dev.sagor.mika.ui.components.MikaGlassSurface
+import dev.sagor.mika.ui.components.MikaClaySurface
 import dev.sagor.mika.ui.components.MikaScreenHeader
 import dev.sagor.mika.ui.components.TrackArtwork
 import dev.sagor.mika.ui.icons.MikaIcons
@@ -86,7 +86,8 @@ fun ProfileDashboardScreen(
     onOpenFavorites: () -> Unit,
     onOpenHidden: () -> Unit,
     onOpenTrash: () -> Unit,
-    onOpenSettings: () -> Unit
+    onOpenSettings: () -> Unit,
+    onOpenAudioLab: () -> Unit = {}
 ) {
     val accent = MaterialTheme.colorScheme.primary
     val mikaColors = LocalMikaColors.current
@@ -180,10 +181,20 @@ fun ProfileDashboardScreen(
             ) {
                 // Hero Profile Card
                 item(key = "hero") {
-                    Surface(
-                        shape = RoundedCornerShape(cornerDp),
-                        color = Color.Transparent,
-                        border = BorderStroke(1.dp, accent.copy(alpha = 0.28f)),
+                    val tierLabel = remember(stats.estimatedListeningMs, analytics.currentStreakDays) {
+                        val hours = stats.estimatedListeningMs / 3_600_000L
+                        when {
+                            hours >= 50 || analytics.currentStreakDays >= 14 -> "Audiophile"
+                            hours >= 20 || analytics.currentStreakDays >= 7 -> "Crate Digger"
+                            hours >= 5 || analytics.currentStreakDays >= 3 -> "Enthusiast"
+                            else -> "Listener"
+                        }
+                    }
+                    MikaClaySurface(
+                        cornerRadius = cornerDp,
+                        tintColor = accent,
+                        tintStrength = if (mikaColors.isDark) 0.14f else 0.10f,
+                        elevationDp = 10.dp,
                         modifier = Modifier
                             .fillMaxWidth()
                             .testTag("profile_hero_card")
@@ -194,56 +205,113 @@ fun ProfileDashboardScreen(
                                 .background(
                                     Brush.linearGradient(
                                         listOf(
-                                            accent.copy(alpha = if (mikaColors.isDark) 0.24f else 0.14f),
-                                            mikaColors.accentSecondary.copy(alpha = if (mikaColors.isDark) 0.18f else 0.09f),
-                                            MaterialTheme.colorScheme.surfaceContainerLow
+                                            accent.copy(alpha = if (mikaColors.isDark) 0.22f else 0.12f),
+                                            mikaColors.accentSecondary.copy(alpha = if (mikaColors.isDark) 0.14f else 0.08f),
+                                            Color.Transparent
                                         )
                                     )
                                 )
-                                .padding(18.dp),
-                            verticalArrangement = Arrangement.spacedBy(14.dp)
+                                .padding(20.dp),
+                            verticalArrangement = Arrangement.spacedBy(16.dp)
                         ) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                                horizontalArrangement = Arrangement.spacedBy(16.dp),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Box(
                                     modifier = Modifier
-                                        .size(72.dp)
-                                        .clip(CircleShape)
-                                        .background(accent.copy(alpha = 0.20f))
+                                        .size(80.dp)
                                         .clickable { showEditDialog = true }
                                         .testTag("profile_avatar_box"),
                                     contentAlignment = Alignment.Center
                                 ) {
-                                    if (avatarUri != null) {
-                                        AsyncImage(
-                                            model = avatarUri,
-                                            contentDescription = "Profile avatar",
-                                            contentScale = ContentScale.Crop,
-                                            modifier = Modifier.fillMaxSize()
-                                        )
-                                    } else {
-                                        Text(
-                                            text = displayName.firstOrNull()?.uppercaseChar()?.toString() ?: "M",
-                                            style = MaterialTheme.typography.headlineMedium.copy(
-                                                fontFamily = LocalMikaHeadingFontFamily.current,
-                                                fontWeight = FontWeight.ExtraBold
-                                            ),
-                                            color = accent
-                                        )
+                                    // Gradient outer ring
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .clip(CircleShape)
+                                            .background(
+                                                Brush.sweepGradient(
+                                                    listOf(
+                                                        accent,
+                                                        mikaColors.accentSecondary,
+                                                        MaterialTheme.colorScheme.tertiary,
+                                                        accent
+                                                    )
+                                                )
+                                            )
+                                            .padding(3.dp)
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxSize()
+                                                .clip(CircleShape)
+                                                .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            if (avatarUri != null) {
+                                                AsyncImage(
+                                                    model = avatarUri,
+                                                    contentDescription = "Profile avatar",
+                                                    contentScale = ContentScale.Crop,
+                                                    modifier = Modifier.fillMaxSize()
+                                                )
+                                            } else {
+                                                Text(
+                                                    text = displayName.firstOrNull()?.uppercaseChar()?.toString() ?: "M",
+                                                    style = MaterialTheme.typography.headlineMedium.copy(
+                                                        fontFamily = LocalMikaHeadingFontFamily.current,
+                                                        fontWeight = FontWeight.ExtraBold
+                                                    ),
+                                                    color = accent
+                                                )
+                                            }
+                                        }
+                                    }
+                                    // Compact edit indicator badge
+                                    Surface(
+                                        shape = CircleShape,
+                                        color = accent,
+                                        border = BorderStroke(2.dp, MaterialTheme.colorScheme.surfaceContainerHigh),
+                                        modifier = Modifier
+                                            .size(26.dp)
+                                            .align(Alignment.BottomEnd)
+                                    ) {
+                                        Box(contentAlignment = Alignment.Center) {
+                                            Icon(
+                                                imageVector = MikaIcons.Edit,
+                                                contentDescription = "Change avatar",
+                                                tint = MaterialTheme.colorScheme.onPrimary,
+                                                modifier = Modifier.size(13.dp)
+                                            )
+                                        }
                                     }
                                 }
                                 Column(
                                     modifier = Modifier.weight(1f),
-                                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                                    verticalArrangement = Arrangement.spacedBy(5.dp)
                                 ) {
+                                    Surface(
+                                        shape = RoundedCornerShape(8.dp),
+                                        color = accent.copy(alpha = if (mikaColors.isDark) 0.24f else 0.14f)
+                                    ) {
+                                        Text(
+                                            text = tierLabel.uppercase(),
+                                            style = MaterialTheme.typography.labelSmall.copy(
+                                                fontWeight = FontWeight.ExtraBold,
+                                                letterSpacing = 0.8.sp,
+                                                fontSize = 10.sp
+                                            ),
+                                            color = accent,
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                        )
+                                    }
                                     Text(
                                         text = displayName,
                                         style = MaterialTheme.typography.headlineSmall.copy(
                                             fontFamily = LocalMikaHeadingFontFamily.current,
-                                            fontWeight = FontWeight.Bold
+                                            fontWeight = FontWeight.ExtraBold
                                         ),
                                         color = MaterialTheme.colorScheme.onSurface,
                                         maxLines = 1,
@@ -266,17 +334,20 @@ fun ProfileDashboardScreen(
                                 ProfileMetricPill(
                                     icon = MikaIcons.MusicPlay,
                                     label = "${analytics.currentStreakDays}d streak",
-                                    accent = accent
+                                    accent = accent,
+                                    modifier = Modifier.weight(1f)
                                 )
                                 ProfileMetricPill(
                                     icon = MikaIcons.Chart,
-                                    label = "${analytics.activeDaysLast7}/7 active days",
-                                    accent = mikaColors.accentSecondary
+                                    label = "${analytics.activeDaysLast7}/7 active",
+                                    accent = mikaColors.accentSecondary,
+                                    modifier = Modifier.weight(1f)
                                 )
                                 ProfileMetricPill(
                                     icon = MikaIcons.HeartBold,
                                     label = "${stats.favoritesCount} liked",
-                                    accent = MaterialTheme.colorScheme.tertiary
+                                    accent = MaterialTheme.colorScheme.tertiary,
+                                    modifier = Modifier.weight(1f)
                                 )
                             }
                         }
@@ -314,17 +385,22 @@ fun ProfileDashboardScreen(
                                 Triple("Rated", analytics.ratedTracksCount.toString(), MikaIcons.Star)
                             )
                         )
-                        rows.forEach { pair ->
+                        rows.forEachIndexed { rowIdx, pair ->
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
-                                pair.forEach { (label, value, icon) ->
+                                pair.forEachIndexed { colIdx, (label, value, icon) ->
+                                    val tileAccent = when ((rowIdx * 2 + colIdx) % 3) {
+                                        0 -> accent
+                                        1 -> mikaColors.accentSecondary
+                                        else -> MaterialTheme.colorScheme.tertiary
+                                    }
                                     DashboardStatCard(
                                         label = label,
                                         value = value,
                                         icon = icon,
-                                        accent = accent,
+                                        accent = tileAccent,
                                         cornerDp = cornerDp,
                                         modifier = Modifier.weight(1f)
                                     )
@@ -343,6 +419,60 @@ fun ProfileDashboardScreen(
                             color = MaterialTheme.colorScheme.onSurface,
                             modifier = Modifier.padding(horizontal = 4.dp)
                         )
+                        MikaClaySurface(
+                            cornerRadius = cornerDp,
+                            tintColor = accent,
+                            tintStrength = 0.12f,
+                            elevationDp = 8.dp,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(cornerDp))
+                                .clickable(onClick = onOpenAudioLab)
+                                .testTag("profile_action_audio_lab")
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(14.dp)
+                            ) {
+                                Surface(
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = accent.copy(alpha = 0.18f),
+                                    modifier = Modifier.size(44.dp)
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(
+                                            imageVector = MikaIcons.Waveform,
+                                            contentDescription = null,
+                                            tint = accent,
+                                            modifier = Modifier.size(22.dp)
+                                        )
+                                    }
+                                }
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = "Audio Lab",
+                                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.ExtraBold),
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                    Text(
+                                        text = "Trim, split, merge, ringtone maker & converter",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                                Icon(
+                                    imageVector = MikaIcons.ArrowRight,
+                                    contentDescription = "Open Audio Lab",
+                                    tint = accent,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                        }
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -413,12 +543,15 @@ fun ProfileDashboardScreen(
                 // Top Artists
                 if (stats.topArtists.isNotEmpty()) {
                     item(key = "top_artists") {
-                        MikaGlassSurface(
-                            shape = RoundedCornerShape(cornerDp),
+                        MikaClaySurface(
+                            cornerRadius = cornerDp,
+                            tintColor = accent,
+                            tintStrength = 0.06f,
+                            elevationDp = 7.dp,
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Column(
-                                modifier = Modifier.padding(14.dp),
+                                modifier = Modifier.padding(16.dp),
                                 verticalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
                                 Row(
@@ -477,12 +610,15 @@ fun ProfileDashboardScreen(
                 if (stats.topPlayedSongs.isNotEmpty()) {
                     item(key = "top_tracks") {
                         val topList = remember(stats.topPlayedSongs) { stats.topPlayedSongs.take(5) }
-                        MikaGlassSurface(
-                            shape = RoundedCornerShape(cornerDp),
+                        MikaClaySurface(
+                            cornerRadius = cornerDp,
+                            tintColor = mikaColors.accentSecondary,
+                            tintStrength = 0.06f,
+                            elevationDp = 7.dp,
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Column(
-                                modifier = Modifier.padding(14.dp),
+                                modifier = Modifier.padding(16.dp),
                                 verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 Text(
@@ -540,17 +676,21 @@ fun ProfileDashboardScreen(
 private fun ProfileMetricPill(
     icon: ImageVector,
     label: String,
-    accent: Color
+    accent: Color,
+    modifier: Modifier = Modifier
 ) {
     Surface(
-        shape = RoundedCornerShape(50),
+        shape = RoundedCornerShape(12.dp),
         color = accent.copy(alpha = 0.14f),
-        border = BorderStroke(1.dp, accent.copy(alpha = 0.25f))
+        border = BorderStroke(1.dp, accent.copy(alpha = 0.24f)),
+        modifier = modifier
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 8.dp, vertical = 7.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp)
+            horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterHorizontally)
         ) {
             Icon(
                 imageVector = icon,
@@ -565,7 +705,8 @@ private fun ProfileMetricPill(
                     fontSize = 11.sp
                 ),
                 color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 1
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
         }
     }
@@ -580,28 +721,31 @@ private fun DashboardStatCard(
     cornerDp: androidx.compose.ui.unit.Dp,
     modifier: Modifier = Modifier
 ) {
-    MikaGlassSurface(
-        shape = RoundedCornerShape(cornerDp),
+    MikaClaySurface(
+        cornerRadius = cornerDp,
+        tintColor = accent,
+        tintStrength = 0.08f,
+        elevationDp = 6.dp,
         modifier = modifier
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 12.dp),
+                .padding(horizontal = 12.dp, vertical = 13.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Surface(
-                shape = RoundedCornerShape(10.dp),
-                color = accent.copy(alpha = 0.14f),
-                modifier = Modifier.size(36.dp)
+                shape = RoundedCornerShape(11.dp),
+                color = accent.copy(alpha = 0.15f),
+                modifier = Modifier.size(38.dp)
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
                         imageVector = icon,
                         contentDescription = null,
                         tint = accent,
-                        modifier = Modifier.size(18.dp)
+                        modifier = Modifier.size(19.dp)
                     )
                 }
             }
@@ -633,13 +777,15 @@ private fun QuickActionTile(
     modifier: Modifier = Modifier,
     testTag: String
 ) {
-    Surface(
-        onClick = onClick,
-        shape = RoundedCornerShape(cornerDp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.40f)),
+    MikaClaySurface(
+        cornerRadius = cornerDp,
+        tintColor = accent,
+        tintStrength = 0.07f,
+        elevationDp = 5.dp,
         modifier = modifier
-            .height(74.dp)
+            .height(78.dp)
+            .clip(RoundedCornerShape(cornerDp))
+            .clickable(onClick = onClick)
             .testTag(testTag)
     ) {
         Column(
@@ -649,13 +795,21 @@ private fun QuickActionTile(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = label,
-                tint = accent,
-                modifier = Modifier.size(22.dp)
-            )
-            Spacer(Modifier.height(5.dp))
+            Surface(
+                shape = RoundedCornerShape(10.dp),
+                color = accent.copy(alpha = 0.14f),
+                modifier = Modifier.size(32.dp)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = label,
+                        tint = accent,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+            }
+            Spacer(Modifier.height(6.dp))
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),

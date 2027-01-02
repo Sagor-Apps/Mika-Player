@@ -53,8 +53,10 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
+import dev.sagor.mika.data.radio.OfflineRadioRecording
 import dev.sagor.mika.model.RadioSearchMode
 import dev.sagor.mika.model.RadioStation
+import dev.sagor.mika.ui.components.MikaClaySurface
 import dev.sagor.mika.ui.components.MikaScreenHeader
 import dev.sagor.mika.ui.components.MikaTooltipIconButton
 import dev.sagor.mika.ui.icons.MikaIcons
@@ -63,6 +65,7 @@ import dev.sagor.mika.ui.theme.LocalMikaColors
 import dev.sagor.mika.ui.viewmodel.DEFAULT_RADIO_FILTERS
 import dev.sagor.mika.ui.viewmodel.RadioTab
 import dev.sagor.mika.ui.viewmodel.RadioViewModel
+import dev.sagor.mika.util.Formatters
 
 @Composable
 fun RadioScreen(
@@ -91,6 +94,14 @@ fun RadioScreen(
     val unavailableErrorStation by viewModel.unavailableErrorStation.collectAsStateWithLifecycle()
     val unavailableFavoriteIds by viewModel.unavailableFavoriteIds.collectAsStateWithLifecycle()
     val resolvingStationUuid by viewModel.resolvingStationUuid.collectAsStateWithLifecycle()
+    val offlineRecordings by viewModel.offlineRecordings.collectAsStateWithLifecycle()
+    val isRecording by viewModel.isRecording.collectAsStateWithLifecycle()
+    val recordingStationUuid by viewModel.recordingStationUuid.collectAsStateWithLifecycle()
+    val recordingStationName by viewModel.recordingStationName.collectAsStateWithLifecycle()
+    val recordingElapsedMs by viewModel.recordingElapsedMs.collectAsStateWithLifecycle()
+    val recordingBytes by viewModel.recordingBytes.collectAsStateWithLifecycle()
+    val isUsingCachedStations by viewModel.isUsingCachedStations.collectAsStateWithLifecycle()
+    val offlineStatusMessage by viewModel.offlineStatusMessage.collectAsStateWithLifecycle()
     val orderedFavorites = remember(favorites, unavailableFavoriteIds) {
         favorites.sortedBy { if (it.stationUuid.trim() in unavailableFavoriteIds) 1 else 0 }
     }
@@ -132,9 +143,11 @@ fun RadioScreen(
             contentColor = MaterialTheme.colorScheme.primary
         ) {
             RadioTab.entries.forEach { tab ->
-                val countSuffix = if (tab == RadioTab.FAVORITES && favorites.isNotEmpty()) {
-                    " (${favorites.size})"
-                } else ""
+                val countSuffix = when {
+                    tab == RadioTab.FAVORITES && favorites.isNotEmpty() -> " (${favorites.size})"
+                    tab == RadioTab.OFFLINE && offlineRecordings.isNotEmpty() -> " (${offlineRecordings.size})"
+                    else -> ""
+                }
                 Tab(
                     selected = selectedTab == tab,
                     onClick = { viewModel.selectTab(tab) },
@@ -148,6 +161,84 @@ fun RadioScreen(
                     },
                     modifier = Modifier.testTag("radio_tab_${tab.name.lowercase()}")
                 )
+            }
+        }
+
+        if (isRecording) {
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = MaterialTheme.colorScheme.errorContainer,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 10.dp, vertical = 6.dp)
+                    .testTag("radio_recording_banner")
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(10.dp)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.error)
+                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Recording: $recordingStationName",
+                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                            color = MaterialTheme.colorScheme.onErrorContainer,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = "${Formatters.formatDuration(recordingElapsedMs)} · ${Formatters.formatFileSize(recordingBytes)}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onErrorContainer.copy(alpha = 0.85f)
+                        )
+                    }
+                    Button(
+                        onClick = { viewModel.stopRecording() },
+                        modifier = Modifier.testTag("radio_stop_recording_button")
+                    ) {
+                        Text("Stop & Save", fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        }
+
+        if (!offlineStatusMessage.isNullOrBlank()) {
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = MaterialTheme.colorScheme.secondaryContainer,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 10.dp, vertical = 4.dp)
+            ) {
+                Row(
+                    modifier = Modifier.padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = offlineStatusMessage.orEmpty(),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                        modifier = Modifier.weight(1f)
+                    )
+                    MikaTooltipIconButton(
+                        description = "Dismiss message",
+                        onClick = { viewModel.clearOfflineStatusMessage() },
+                        modifier = Modifier.size(48.dp)
+                    ) {
+                        Icon(
+                            imageVector = MikaIcons.Close,
+                            contentDescription = "Dismiss",
+                            tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
             }
         }
 
@@ -221,6 +312,22 @@ fun RadioScreen(
                         )
                     }
                 }
+                if (isUsingCachedStations) {
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.72f),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 10.dp)
+                    ) {
+                        Text(
+                            text = "Offline mode · Showing cached stations",
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                            color = MaterialTheme.colorScheme.onTertiaryContainer,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                        )
+                    }
+                }
                 RadioStationListContent(
                     stations = browseStations,
                     favoriteIds = favoriteIds,
@@ -233,11 +340,13 @@ fun RadioScreen(
                     isPlaying = isPlaying,
                     isBuffering = isBuffering,
                     resolvingStationUuid = resolvingStationUuid,
+                    recordingStationUuid = recordingStationUuid,
                     liveStreamMetadata = liveStreamMetadata,
                     bottomClearanceDp = bottomClearanceDp,
                     onRetry = { viewModel.refreshBrowse() },
                     onStationClick = { station -> viewModel.playStation(station, browseStations) },
-                    onToggleFavorite = viewModel::toggleFavorite
+                    onToggleFavorite = viewModel::toggleFavorite,
+                    onToggleRecord = viewModel::startRecording
                 )
             }
 
@@ -291,11 +400,13 @@ fun RadioScreen(
                     isPlaying = isPlaying,
                     isBuffering = isBuffering,
                     resolvingStationUuid = resolvingStationUuid,
+                    recordingStationUuid = recordingStationUuid,
                     liveStreamMetadata = liveStreamMetadata,
                     bottomClearanceDp = bottomClearanceDp,
                     onRetry = { viewModel.executeSearchNow() },
                     onStationClick = { station -> viewModel.playStation(station, searchResults) },
-                    onToggleFavorite = viewModel::toggleFavorite
+                    onToggleFavorite = viewModel::toggleFavorite,
+                    onToggleRecord = viewModel::startRecording
                 )
             }
 
@@ -313,13 +424,24 @@ fun RadioScreen(
                     isPlaying = isPlaying,
                     isBuffering = isBuffering,
                     resolvingStationUuid = resolvingStationUuid,
+                    recordingStationUuid = recordingStationUuid,
                     liveStreamMetadata = liveStreamMetadata,
                     bottomClearanceDp = bottomClearanceDp,
                     onRetry = {
                         orderedFavorites.firstOrNull()?.let { viewModel.refreshAndPlayFavorite(it) }
                     },
                     onStationClick = { station -> viewModel.refreshAndPlayFavorite(station) },
-                    onToggleFavorite = viewModel::toggleFavorite
+                    onToggleFavorite = viewModel::toggleFavorite,
+                    onToggleRecord = viewModel::startRecording
+                )
+            }
+
+            RadioTab.OFFLINE -> {
+                OfflineRadioListContent(
+                    recordings = offlineRecordings,
+                    bottomClearanceDp = bottomClearanceDp,
+                    onPlay = viewModel::playOfflineRecording,
+                    onDelete = viewModel::deleteOfflineRecording
                 )
             }
         }
@@ -340,11 +462,13 @@ private fun RadioStationListContent(
     isPlaying: Boolean,
     isBuffering: Boolean = false,
     resolvingStationUuid: String? = null,
+    recordingStationUuid: String? = null,
     liveStreamMetadata: String?,
     bottomClearanceDp: Int,
     onRetry: () -> Unit,
     onStationClick: (RadioStation) -> Unit,
-    onToggleFavorite: (RadioStation) -> Unit
+    onToggleFavorite: (RadioStation) -> Unit,
+    onToggleRecord: (RadioStation) -> Unit = {}
 ) {
     when {
         isLoading && stations.isEmpty() -> {
@@ -462,9 +586,11 @@ private fun RadioStationListContent(
                         isPlaying = isCurrent && isPlaying,
                         isBuffering = isCurrent && isBuffering,
                         isResolving = isResolving,
+                        isRecording = !recordingStationUuid.isNullOrBlank() && station.stationUuid.trim() == recordingStationUuid.trim(),
                         nowPlayingHint = if (isCurrent) liveStreamMetadata else null,
                         onClick = { onStationClick(station) },
-                        onToggleFavorite = { onToggleFavorite(station) }
+                        onToggleFavorite = { onToggleFavorite(station) },
+                        onToggleRecord = { onToggleRecord(station) }
                     )
                 }
             }
@@ -481,9 +607,11 @@ private fun RadioStationRow(
     isPlaying: Boolean,
     isBuffering: Boolean = false,
     isResolving: Boolean = false,
+    isRecording: Boolean = false,
     nowPlayingHint: String?,
     onClick: () -> Unit,
-    onToggleFavorite: () -> Unit
+    onToggleFavorite: () -> Unit,
+    onToggleRecord: () -> Unit = {}
 ) {
     val mikaColors = LocalMikaColors.current
     val accent = MaterialTheme.colorScheme.primary
@@ -659,6 +787,21 @@ private fun RadioStationRow(
             }
 
             MikaTooltipIconButton(
+                description = if (isRecording) "Stop recording" else "Record for offline",
+                onClick = onToggleRecord,
+                modifier = Modifier
+                    .size(48.dp)
+                    .testTag("radio_rec_${station.stationUuid}")
+            ) {
+                Icon(
+                    imageVector = if (isRecording) MikaIcons.Stop else MikaIcons.ArtworkDownload,
+                    contentDescription = if (isRecording) "Stop recording" else "Record for offline",
+                    tint = if (isRecording) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(19.dp)
+                )
+            }
+
+            MikaTooltipIconButton(
                 description = if (isFavorite) "Remove favorite station" else "Favorite station",
                 onClick = onToggleFavorite,
                 modifier = Modifier
@@ -671,6 +814,135 @@ private fun RadioStationRow(
                     tint = if (isFavorite) accent else MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(21.dp)
                 )
+            }
+        }
+    }
+}
+
+@Composable
+private fun OfflineRadioListContent(
+    recordings: List<OfflineRadioRecording>,
+    bottomClearanceDp: Int,
+    onPlay: (OfflineRadioRecording) -> Unit,
+    onDelete: (OfflineRadioRecording) -> Unit
+) {
+    val accent = MaterialTheme.colorScheme.primary
+    val cornerDp = LocalMikaColors.current.cornerRadiusDp.coerceIn(10, 24).dp
+
+    if (recordings.isEmpty()) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(32.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Icon(
+                    imageVector = RadioBrokenIcons.Radio,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                    modifier = Modifier.size(44.dp)
+                )
+                Text(
+                    text = "No offline broadcasts yet",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Text(
+                    text = "Tap the download/record icon on any live radio station to save broadcasts for offline playback anytime.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+        return
+    }
+
+    LazyColumn(
+        modifier = Modifier
+            .fillMaxSize()
+            .testTag("radio_offline_list"),
+        contentPadding = PaddingValues(
+            start = 10.dp,
+            end = 10.dp,
+            top = 10.dp,
+            bottom = bottomClearanceDp.dp
+        ),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        items(recordings, key = { it.id }) { rec ->
+            MikaClaySurface(
+                cornerRadius = cornerDp,
+                tintColor = accent,
+                tintStrength = 0.07f,
+                elevationDp = 6.dp,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(cornerDp))
+                    .clickable { onPlay(rec) }
+                    .testTag("radio_offline_item_${rec.id}")
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 12.dp, top = 10.dp, bottom = 10.dp, end = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = accent.copy(alpha = 0.16f),
+                        modifier = Modifier.size(46.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = MikaIcons.PlayBold,
+                                contentDescription = "Play offline recording",
+                                tint = accent,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                    }
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(3.dp)
+                    ) {
+                        Text(
+                            text = rec.stationName,
+                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = buildList {
+                                add(Formatters.formatDuration(rec.durationMs))
+                                add(Formatters.formatFileSize(rec.sizeBytes))
+                                if (rec.genre.isNotBlank()) add(rec.genre)
+                            }.joinToString(" · "),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    MikaTooltipIconButton(
+                        description = "Delete recording",
+                        onClick = { onDelete(rec) },
+                        modifier = Modifier
+                            .size(48.dp)
+                            .testTag("radio_offline_delete_${rec.id}")
+                    ) {
+                        Icon(
+                            imageVector = MikaIcons.Trash,
+                            contentDescription = "Delete recording",
+                            tint = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.size(19.dp)
+                        )
+                    }
+                }
             }
         }
     }

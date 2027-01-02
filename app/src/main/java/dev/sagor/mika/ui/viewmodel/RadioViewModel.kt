@@ -4,9 +4,12 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import dev.sagor.mika.MikaApplication
+import dev.sagor.mika.data.radio.OfflineRadioManager
+import dev.sagor.mika.data.radio.OfflineRadioRecording
 import dev.sagor.mika.model.RadioSearchMode
 import dev.sagor.mika.model.RadioStation
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
@@ -16,11 +19,14 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.util.concurrent.atomic.AtomicBoolean
 
 enum class RadioTab(val label: String) {
     BROWSE("Browse"),
     SEARCH("Search"),
-    FAVORITES("Favorites")
+    FAVORITES("Favorites"),
+    OFFLINE("Offline")
 }
 
 data class RadioFilterChip(
@@ -97,15 +103,42 @@ class RadioViewModel(application: Application) : AndroidViewModel(application) {
     private val _resolvingStationUuid = MutableStateFlow<String?>(null)
     val resolvingStationUuid: StateFlow<String?> = _resolvingStationUuid.asStateFlow()
 
+    private val _offlineRecordings = MutableStateFlow<List<OfflineRadioRecording>>(emptyList())
+    val offlineRecordings: StateFlow<List<OfflineRadioRecording>> = _offlineRecordings.asStateFlow()
+
+    private val _isRecording = MutableStateFlow(false)
+    val isRecording: StateFlow<Boolean> = _isRecording.asStateFlow()
+
+    private val _recordingStationUuid = MutableStateFlow<String?>(null)
+    val recordingStationUuid: StateFlow<String?> = _recordingStationUuid.asStateFlow()
+
+    private val _recordingStationName = MutableStateFlow("")
+    val recordingStationName: StateFlow<String> = _recordingStationName.asStateFlow()
+
+    private val _recordingElapsedMs = MutableStateFlow(0L)
+    val recordingElapsedMs: StateFlow<Long> = _recordingElapsedMs.asStateFlow()
+
+    private val _recordingBytes = MutableStateFlow(0L)
+    val recordingBytes: StateFlow<Long> = _recordingBytes.asStateFlow()
+
+    private val _isUsingCachedStations = MutableStateFlow(false)
+    val isUsingCachedStations: StateFlow<Boolean> = _isUsingCachedStations.asStateFlow()
+
+    private val _offlineStatusMessage = MutableStateFlow<String?>(null)
+    val offlineStatusMessage: StateFlow<String?> = _offlineStatusMessage.asStateFlow()
+
     private val browseCache = mutableMapOf<String, List<RadioStation>>()
     private var browseJob: Job? = null
     private var searchJob: Job? = null
     private var favoriteCheckJob: Job? = null
     private var radioPlayJob: Job? = null
+    private var recordingJob: Job? = null
+    private val recordingCancelFlag = AtomicBoolean(false)
     private var radioPlayToken: Long = 0L
     private var lastFavoriteCheckMs: Long = 0L
 
     init {
+        refreshOfflineRecordings()
         loadBrowseFilter(DEFAULT_RADIO_FILTERS.first(), forceRefresh = false)
         viewModelScope.launch {
             app.playbackController.liveStreamError.collect { failure ->
@@ -127,7 +160,80 @@ class RadioViewModel(application: Application) : AndroidViewModel(application) {
         _selectedTab.value = tab
         if (tab == RadioTab.FAVORITES) {
             checkFavoritesAvailability()
+        } else if (tab == RadioTab.OFFLINE) {
+            refreshOfflineRecordings()
         }
+    }
+
+    fun refreshOfflineRecordings() {
+        viewModelScope.launch(Dispatchers.IO) {
+            _offlineRecordings.value = OfflineRadioManager.loadRecordings(app)
+        }
+    }
+
+    fun clearOfflineStatusMessage() {
+        _offlineStatusMessage.value = null
+    }
+
+    fun startRecording(station: RadioStation) {
+        if (_isRecording.value) {
+            if (_recordingStationUuid.value == station.stationUuid) {
+                stopRecording()
+            } else {
+                _offlineStatusMessage.value = "Stop the current recording first."
+            }
+            return
+        }
+        recordingCancelFlag.set(false)
+        _isRecording.value = true
+        _recordingStationUuid.value = station.stationUuid
+        _recordingStationName.value = station.name.ifBlank { "Live Radio" }
+        _recordingElapsedMs.value = 0L
+        _recordingBytes.value = 0L
+        _offlineStatusMessage.value = null
+
+        recordingJob = viewModelScope.launch {
+            val result = OfflineRadioManager.recordStream(
+                context = app,
+                station = station,
+                isCancelled = { recordingCancelFlag.get() },
+                onProgress = { elapsed, bytes ->
+                    _recordingElapsedMs.value = elapsed
+                    _recordingBytes.value = bytes
+                }
+            )
+            _isRecording.value = false
+            _recordingStationUuid.value = null
+            result.onSuccess { rec ->
+                _offlineRecordings.value = listOf(rec) + _offlineRecordings.value.filterNot { it.id == rec.id }
+                _offlineStatusMessage.value = "Saved \"${rec.stationName}\" for offline listening"
+            }.onFailure { err ->
+                _offlineStatusMessage.value = err.message ?: "Could not record station stream"
+            }
+            recordingJob = null
+        }
+    }
+
+    fun stopRecording() {
+        recordingCancelFlag.set(true)
+    }
+
+    fun playOfflineRecording(recording: OfflineRadioRecording) {
+        val queue = _offlineRecordings.value.map { it.toLocalSong() }
+        val target = queue.firstOrNull { it.filePath == recording.filePath } ?: recording.toLocalSong()
+        app.playbackController.playSong(target, queue)
+    }
+
+    fun deleteOfflineRecording(recording: OfflineRadioRecording) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val updated = OfflineRadioManager.deleteRecording(app, recording.id)
+            _offlineRecordings.value = updated
+        }
+    }
+
+    override fun onCleared() {
+        recordingCancelFlag.set(true)
+        super.onCleared()
     }
 
     fun selectFilter(filter: RadioFilterChip) {
@@ -160,13 +266,28 @@ class RadioViewModel(application: Application) : AndroidViewModel(application) {
             }
             result.onSuccess { list ->
                 browseCache[filter.id] = list
+                _isUsingCachedStations.value = false
+                viewModelScope.launch(Dispatchers.IO) {
+                    OfflineRadioManager.cacheStations(app, filter.id, list)
+                }
                 if (_selectedFilter.value.id == filter.id) {
                     _browseStations.value = list
                     _browseError.value = null
                 }
             }.onFailure { err ->
+                val diskCached = withContext(Dispatchers.IO) {
+                    OfflineRadioManager.loadCachedStations(app, filter.id)
+                }
                 if (_selectedFilter.value.id == filter.id) {
-                    _browseError.value = err.message ?: "Failed to load radio stations"
+                    if (diskCached.isNotEmpty()) {
+                        browseCache[filter.id] = diskCached
+                        _browseStations.value = diskCached
+                        _isUsingCachedStations.value = true
+                        _browseError.value = null
+                    } else {
+                        _isUsingCachedStations.value = false
+                        _browseError.value = err.message ?: "Failed to load radio stations"
+                    }
                 }
             }
             if (_selectedFilter.value.id == filter.id) {

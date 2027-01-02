@@ -1,11 +1,16 @@
 package dev.sagor.mika.ui.screens.settings.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -53,7 +58,8 @@ fun SettingsIconBadge(
 }
 
 /**
- * Soft/light tinted color-block section header replacing plain text headers in Settings.
+ * Refined tinted color-block section header with a subtle left accent bar
+ * and smooth gradient tint across all Settings pages.
  */
 @Composable
 fun SettingsTintedSectionHeader(
@@ -61,18 +67,35 @@ fun SettingsTintedSectionHeader(
     accent: Color = MaterialTheme.colorScheme.primary,
     modifier: Modifier = Modifier
 ) {
-    Box(
+    Row(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(10.dp))
-            .background(accent.copy(alpha = 0.11f))
-            .padding(horizontal = 12.dp, vertical = 7.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .background(
+                Brush.horizontalGradient(
+                    colors = listOf(
+                        accent.copy(alpha = 0.16f),
+                        accent.copy(alpha = 0.08f),
+                        accent.copy(alpha = 0.03f)
+                    )
+                )
+            )
+            .padding(horizontal = 12.dp, vertical = 9.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
+        Box(
+            modifier = Modifier
+                .width(3.5.dp)
+                .height(14.dp)
+                .clip(RoundedCornerShape(50))
+                .background(accent)
+        )
         Text(
             text = title.uppercase(Locale.US),
-            style = MaterialTheme.typography.labelSmall.copy(
-                fontWeight = FontWeight.Bold,
-                letterSpacing = TextUnit(0.85f, TextUnitType.Sp)
+            style = MaterialTheme.typography.labelMedium.copy(
+                fontWeight = FontWeight.ExtraBold,
+                letterSpacing = TextUnit(0.9f, TextUnitType.Sp)
             ),
             color = accent
         )

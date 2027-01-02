@@ -1818,6 +1818,7 @@ fun MikaAppRoot(
     val isOnVideosRoute = navBackStackEntry?.destination?.hasRoute<MikaRoute.Videos>() == true
     val isOnLyricsRoute = navBackStackEntry?.destination?.hasRoute<MikaRoute.Lyrics>() == true
     val isOnSoundControlRoute = navBackStackEntry?.destination?.hasRoute<MikaRoute.SoundControl>() == true
+    val isOnAudioLabRoute = navBackStackEntry?.destination?.hasRoute<MikaRoute.AudioLab>() == true
     val isOnWidgetSettingsRoute = navBackStackEntry?.destination?.hasRoute<MikaRoute.WidgetSettings>() == true
     val isOnPlayerStyleRoute = navBackStackEntry?.destination?.hasRoute<MikaRoute.MiniPlayerSettings>() == true ||
         navBackStackEntry?.destination?.hasRoute<MikaRoute.PlayerSettings>() == true
@@ -1991,7 +1992,8 @@ fun MikaAppRoot(
             val showBottomNavBarDock = showCompactBottomNav && settings.navBarPosition == NavBarPosition.BOTTOM
             val showDesktopRail = isDesktopMode &&
                 !isOnLyricsRoute &&
-                !isOnSoundControlRoute
+                !isOnSoundControlRoute &&
+                !isOnAudioLabRoute
 
             LaunchedEffect(isDesktopMode) {
                 if (isDesktopMode) {
@@ -2003,6 +2005,7 @@ fun MikaAppRoot(
                 selectedSongIds.isNotEmpty() &&
                 !isOnLyricsRoute &&
                 !isOnSoundControlRoute &&
+                !isOnAudioLabRoute &&
                 !isOnWidgetSettingsRoute &&
                 !isOnPlayerStyleRoute &&
                 !isOnBackupRoute
@@ -2382,6 +2385,9 @@ fun MikaAppRoot(
                         },
                         onOpenProfile = {
                             navController.navigate(MikaRoute.Profile) { launchSingleTop = true }
+                        },
+                        onOpenAudioLab = {
+                            navController.navigate(MikaRoute.AudioLab) { launchSingleTop = true }
                         },
                         activeDrawerKey = activeDrawerKey
                     )
@@ -3137,6 +3143,7 @@ fun MikaAppRoot(
                                 onOpenPlayerBackground = { showPlayerBackgroundDialog = true },
                                 onOpenMiniPlayerSettings = { navController.navigate(MikaRoute.MiniPlayerSettings) },
                                 onOpenPlayerSettings = { navController.navigate(MikaRoute.PlayerSettings) },
+                                onOpenAudioLab = { navController.navigate(MikaRoute.AudioLab) { launchSingleTop = true } },
                                 onSetPickColorsFromWallpaper = viewModel::setPickColorsFromWallpaper,
                                 onSetForceMiniPlayerTrackColors = viewModel::setForceMiniPlayerTrackColors,
                                 onSetUsePitchBlack = viewModel::setUsePitchBlack,
@@ -4085,6 +4092,18 @@ fun MikaAppRoot(
                             )
                         }
 
+                        composable<MikaRoute.AudioLab> {
+                            dev.sagor.mika.ui.screens.AudioLabScreen(
+                                allSongs = allSongs,
+                                currentSong = playbackState.currentSong,
+                                onBack = { navController.popBackStack() },
+                                onOpenConverter = { song ->
+                                    converterTarget = dev.sagor.mika.media.MediaConverterTarget.fromSong(song)
+                                },
+                                onRescanLibrary = viewModel::rescanLibrary
+                            )
+                        }
+
                         composable<MikaRoute.Profile> {
                             val libraryStats by viewModel.libraryStats.collectAsStateWithLifecycle()
                             val listeningAnalytics by viewModel.listeningAnalytics.collectAsStateWithLifecycle()
@@ -4104,7 +4123,8 @@ fun MikaAppRoot(
                                     viewModel.refreshTrash()
                                     navController.navigate(MikaRoute.Trash) { launchSingleTop = true }
                                 },
-                                onOpenSettings = { navController.navigate(MikaRoute.Settings()) { launchSingleTop = true } }
+                                onOpenSettings = { navController.navigate(MikaRoute.Settings()) { launchSingleTop = true } },
+                                onOpenAudioLab = { navController.navigate(MikaRoute.AudioLab) { launchSingleTop = true } }
                             )
                         }
 
