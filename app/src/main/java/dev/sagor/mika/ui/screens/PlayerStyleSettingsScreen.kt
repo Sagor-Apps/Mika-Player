@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -320,85 +321,94 @@ fun MiniPlayerSettingsScreen(
 
             item {
                 StudioSectionHeader("MINI PLAYER LAYOUT STYLE", accent)
+                Spacer(Modifier.height(6.dp))
                 Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = MaterialTheme.colorScheme.surface
+                    shape = dev.sagor.mika.ui.theme.mikaRoundedShape(),
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
                 ) {
-                    SettingsDropdownRow(
-                        title = "Layout Style",
-                        selectedValue = draftMini.style,
-                        options = MiniPlayerStyle.entries.map { style ->
-                            SettingsDropdownOption(
-                                value = style,
-                                label = style.label,
-                                testTag = "mini_player_style_${style.name.lowercase()}"
+                    Column(modifier = Modifier.padding(vertical = 2.dp)) {
+                        SettingsDropdownRow(
+                            title = "Layout Style",
+                            leadingIcon = MikaIcons.StyleTune,
+                            selectedValue = draftMini.style,
+                            options = MiniPlayerStyle.entries.map { style ->
+                                SettingsDropdownOption(
+                                    value = style,
+                                    label = style.label,
+                                    testTag = "mini_player_style_${style.name.lowercase()}"
+                                )
+                            },
+                            onSelect = { style ->
+                                draftMini = draftMini.copy(
+                                    enableMicroMiniPlayer = false,
+                                    style = style
+                                )
+                                onUpdateMiniPlayerConfig(draftMini)
+                            },
+                            subtitle = if (draftMini.enableMicroMiniPlayer) {
+                                "Micro dock active · Tap to switch back to ${draftMini.style.label}"
+                            } else {
+                                draftMini.style.description
+                            },
+                            rowTestTag = "mini_player_style_dropdown",
+                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp)
+                        )
+                        HorizontalDivider(
+                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.28f),
+                            thickness = 0.75.dp,
+                            modifier = Modifier.padding(start = 62.dp, end = 14.dp)
+                        )
+                        StudioInlineSliderGroup(
+                            items = listOf(
+                                StudioSliderSpec(
+                                    title = "Corner Radius",
+                                    valueLabel = "${draftMini.cornerRadiusDp}dp",
+                                    value = draftMini.cornerRadiusDp.toFloat(),
+                                    valueRange = 0f..32f,
+                                    icon = MikaIcons.StyleTune,
+                                    onValueChange = {
+                                        draftMini = draftMini.copy(cornerRadiusDp = it.roundToInt())
+                                        onUpdateMiniPlayerConfig(draftMini)
+                                    }
+                                ),
+                                StudioSliderSpec(
+                                    title = "Mini Player Height",
+                                    valueLabel = "${draftMini.heightDp}dp",
+                                    value = draftMini.heightDp.toFloat(),
+                                    valueRange = 56f..112f,
+                                    icon = MikaIcons.MiniplayerDismiss,
+                                    onValueChange = {
+                                        draftMini = draftMini.copy(heightDp = it.roundToInt())
+                                        onUpdateMiniPlayerConfig(draftMini)
+                                    }
+                                ),
+                                StudioSliderSpec(
+                                    title = "Artwork Size",
+                                    valueLabel = "${draftMini.artworkSizeDp}dp",
+                                    value = draftMini.artworkSizeDp.toFloat(),
+                                    valueRange = 42f..72f,
+                                    icon = MikaIcons.Disc,
+                                    onValueChange = {
+                                        draftMini = draftMini.copy(artworkSizeDp = it.roundToInt())
+                                        onUpdateMiniPlayerConfig(draftMini)
+                                    }
+                                ),
+                                StudioSliderSpec(
+                                    title = "Artwork Corner Radius",
+                                    valueLabel = "${draftMini.artworkCornerDp}dp",
+                                    value = draftMini.artworkCornerDp.toFloat(),
+                                    valueRange = 4f..36f,
+                                    icon = MikaIcons.Palette,
+                                    onValueChange = {
+                                        draftMini = draftMini.copy(artworkCornerDp = it.roundToInt())
+                                        onUpdateMiniPlayerConfig(draftMini)
+                                    }
+                                )
                             )
-                        },
-                        onSelect = { style ->
-                            draftMini = draftMini.copy(
-                                enableMicroMiniPlayer = false,
-                                style = style
-                            )
-                            onUpdateMiniPlayerConfig(draftMini)
-                        },
-                        subtitle = if (draftMini.enableMicroMiniPlayer) {
-                            "Micro dock active · Tap to switch back to ${draftMini.style.label}"
-                        } else {
-                            draftMini.style.description
-                        },
-                        rowTestTag = "mini_player_style_dropdown",
-                        contentPadding = PaddingValues(14.dp)
-                    )
+                        )
+                    }
                 }
-            }
-
-            item {
-                StudioSliderCard(
-                    title = "Corner Radius",
-                    valueLabel = "${draftMini.cornerRadiusDp}dp",
-                    value = draftMini.cornerRadiusDp.toFloat(),
-                    valueRange = 0f..32f,
-                    onValueChange = {
-                        draftMini = draftMini.copy(cornerRadiusDp = it.roundToInt())
-                        onUpdateMiniPlayerConfig(draftMini)
-                    }
-                )
-            }
-            item {
-                StudioSliderCard(
-                    title = "Mini Player Height",
-                    valueLabel = "${draftMini.heightDp}dp",
-                    value = draftMini.heightDp.toFloat(),
-                    valueRange = 56f..112f,
-                    onValueChange = {
-                        draftMini = draftMini.copy(heightDp = it.roundToInt())
-                        onUpdateMiniPlayerConfig(draftMini)
-                    }
-                )
-            }
-            item {
-                StudioSliderCard(
-                    title = "Artwork Size",
-                    valueLabel = "${draftMini.artworkSizeDp}dp",
-                    value = draftMini.artworkSizeDp.toFloat(),
-                    valueRange = 42f..72f,
-                    onValueChange = {
-                        draftMini = draftMini.copy(artworkSizeDp = it.roundToInt())
-                        onUpdateMiniPlayerConfig(draftMini)
-                    }
-                )
-            }
-            item {
-                StudioSliderCard(
-                    title = "Artwork Corner Radius",
-                    valueLabel = "${draftMini.artworkCornerDp}dp",
-                    value = draftMini.artworkCornerDp.toFloat(),
-                    valueRange = 4f..36f,
-                    onValueChange = {
-                        draftMini = draftMini.copy(artworkCornerDp = it.roundToInt())
-                        onUpdateMiniPlayerConfig(draftMini)
-                    }
-                )
             }
 
             item {
@@ -928,11 +938,9 @@ fun PlayerSettingsScreen(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                            Icon(
-                                imageVector = MikaIcons.MagicPen,
-                                contentDescription = null,
-                                tint = accent,
-                                modifier = Modifier.size(mikaScaledIcon(22.dp))
+                            dev.sagor.mika.ui.screens.settings.components.SettingsIconBadge(
+                                icon = MikaIcons.MagicPen,
+                                tint = accent
                             )
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
@@ -1200,11 +1208,9 @@ fun PlayerSettingsScreen(
 
 @Composable
 private fun StudioSectionHeader(title: String, accent: Color) {
-    Text(
-        text = title,
-        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-        color = accent,
-        modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
+    dev.sagor.mika.ui.screens.settings.components.SettingsTintedSectionHeader(
+        title = title,
+        accent = accent
     )
 }
 
@@ -1213,34 +1219,30 @@ private data class StudioSliderSpec(
     val valueLabel: String,
     val value: Float,
     val valueRange: ClosedFloatingPointRange<Float>,
+    val icon: ImageVector = MikaIcons.StyleTune,
     val onValueChange: (Float) -> Unit
 )
 
 @Composable
-private fun StudioSliderGroup(
+private fun StudioInlineSliderGroup(
     items: List<StudioSliderSpec>
 ) {
     var activeSpec by remember { mutableStateOf<StudioSliderSpec?>(null) }
-    Surface(
-        shape = dev.sagor.mika.ui.theme.mikaRoundedShape(),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
-        modifier = Modifier.testTag("studio_slider_group")
-    ) {
-        Column(modifier = Modifier.padding(vertical = 4.dp)) {
-            items.forEachIndexed { idx, spec ->
-                dev.sagor.mika.ui.components.MikaSliderSettingRow(
-                    title = spec.title,
-                    valueText = spec.valueLabel,
-                    onClick = { activeSpec = spec },
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 2.dp)
+    Column(modifier = Modifier.fillMaxWidth()) {
+        items.forEachIndexed { idx, spec ->
+            dev.sagor.mika.ui.components.MikaSliderSettingRow(
+                title = spec.title,
+                valueText = spec.valueLabel,
+                icon = spec.icon,
+                onClick = { activeSpec = spec },
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 2.dp)
+            )
+            if (idx < items.lastIndex) {
+                HorizontalDivider(
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.28f),
+                    thickness = 0.75.dp,
+                    modifier = Modifier.padding(start = 62.dp, end = 14.dp)
                 )
-                if (idx < items.lastIndex) {
-                    HorizontalDivider(
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
-                        modifier = Modifier.padding(horizontal = 14.dp)
-                    )
-                }
             }
         }
     }
@@ -1264,6 +1266,22 @@ private fun StudioSliderGroup(
             onDismiss = { activeSpec = null },
             testTagPrefix = "studio_slider_${spec.title.lowercase().replace(Regex("[^a-z0-9]+"), "_")}"
         )
+    }
+}
+
+@Composable
+private fun StudioSliderGroup(
+    items: List<StudioSliderSpec>
+) {
+    Surface(
+        shape = dev.sagor.mika.ui.theme.mikaRoundedShape(),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
+        modifier = Modifier.testTag("studio_slider_group")
+    ) {
+        Column(modifier = Modifier.padding(vertical = 2.dp)) {
+            StudioInlineSliderGroup(items = items)
+        }
     }
 }
 
@@ -1313,19 +1331,23 @@ private fun StudioSwitchGroup(
     rows: List<Triple<String, Boolean, (Boolean) -> Unit>>
 ) {
     Surface(
-        shape = RoundedCornerShape(12.dp),
+        shape = dev.sagor.mika.ui.theme.mikaRoundedShape(),
         color = MaterialTheme.colorScheme.surfaceContainerLow,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
     ) {
-        Column(modifier = Modifier.padding(vertical = 4.dp)) {
+        Column(modifier = Modifier.padding(vertical = 2.dp)) {
             rows.forEachIndexed { idx, (label, checked, onChanged) ->
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clickable { onChanged(!checked) }
-                        .padding(horizontal = 16.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                        .padding(horizontal = 14.dp, vertical = 9.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
+                    dev.sagor.mika.ui.screens.settings.components.SettingsIconBadge(
+                        icon = studioIconForLabel(label)
+                    )
                     Text(
                         text = label,
                         style = MaterialTheme.typography.bodyMedium,
@@ -1336,14 +1358,32 @@ private fun StudioSwitchGroup(
                 }
                 if (idx < rows.lastIndex) {
                     HorizontalDivider(
-                        modifier = Modifier.padding(horizontal = 16.dp),
+                        modifier = Modifier.padding(start = 62.dp, end = 14.dp),
                         thickness = 0.75.dp,
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.28f)
                     )
                 }
             }
         }
     }
+}
+
+private fun studioIconForLabel(label: String): ImageVector = when {
+    label.contains("Previous", true) || label.contains("Skip", true) -> MikaIcons.NextBold
+    label.contains("Favorite", true) || label.contains("Heart", true) -> MikaIcons.HeartLinear
+    label.contains("Progress", true) -> MikaIcons.Clock
+    label.contains("Artist", true) -> MikaIcons.User
+    label.contains("Height", true) || label.contains("Compact", true) -> MikaIcons.MiniplayerDismiss
+    label.contains("Swipe", true) -> MikaIcons.SwapHorizontal
+    label.contains("Queue", true) -> MikaIcons.Queue
+    label.contains("Quick", true) -> MikaIcons.Star
+    label.contains("Utility", true) || label.contains("Bottom", true) -> MikaIcons.StyleTune
+    label.contains("Visualizer", true) -> MikaIcons.Sound
+    label.contains("Center", true) || label.contains("Title", true) -> MikaIcons.MusicNote
+    label.contains("Play Mode", true) || label.contains("Repeat", true) -> MikaIcons.Repeat
+    label.contains("Vinyl", true) -> MikaIcons.Disc
+    label.contains("Backdrop", true) || label.contains("Poster", true) -> MikaIcons.Palette
+    else -> MikaIcons.StyleTune
 }
 
 @Composable
@@ -1476,7 +1516,7 @@ private fun PlayerEffectsSwitchRow(
             .testTag(testTag),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Icon(icon, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(22.dp))
+        dev.sagor.mika.ui.screens.settings.components.SettingsIconBadge(icon = icon)
         Spacer(Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)

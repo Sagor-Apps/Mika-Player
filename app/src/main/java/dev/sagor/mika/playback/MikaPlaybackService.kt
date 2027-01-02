@@ -219,25 +219,62 @@ class MikaPlaybackService : MediaSessionService() {
     private var lastActivePositionMs: Long = 0L
     private var lastActiveDurationMs: Long = 0L
     @Volatile
+    private var pauseOnZeroVolume: Boolean = true
+    @Volatile
     private var pausedByZeroVolume: Boolean = false
     @Volatile
     private var isVolumeReceiverRegistered: Boolean = false
     private var lastObservedStreamVolume: Int = -1
+    private var zeroVolumeWatcherJob: Job? = null
+    private val mainLooperHandler = Handler(Looper.getMainLooper())
+
+    private fun startZeroVolumeResumeWatcherIfNeeded() {
+        if (!pauseOnZeroVolume || !pausedByZeroVolume || isShuttingDown) {
+            zeroVolumeWatcherJob?.cancel()
+            zeroVolumeWatcherJob = null
+            return
+        }
+        if (zeroVolumeWatcherJob?.isActive == true) return
+        zeroVolumeWatcherJob = serviceScope.launch {
+            // Poll gently ONLY while playback was auto-paused by zero volume,
+            // bounded to 20 minutes to preserve battery life while ensuring reliable
+            // screen-off resume on OEMs that suppress VOLUME_CHANGED_ACTION.
+            val startedAtMs = SystemClock.elapsedRealtime()
+            val maxWatchMs = 20L * 60L * 1000L
+            while (isActive && pausedByZeroVolume && pauseOnZeroVolume && !isShuttingDown) {
+                if (SystemClock.elapsedRealtime() - startedAtMs > maxWatchMs) break
+                mainLooperHandler.post { handleSystemMusicVolumeChange() }
+                delay(350L)
+            }
+            zeroVolumeWatcherJob = null
+        }
+    }
+
+    private fun stopZeroVolumeResumeWatcher() {
+        zeroVolumeWatcherJob?.cancel()
+        zeroVolumeWatcherJob = null
+    }
 
     private fun handleSystemMusicVolumeChange() {
         if (isShuttingDown || !::player.isInitialized) return
         val audioManager = getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return
         val curVol = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC)
-        if (curVol == lastObservedStreamVolume) return
-        val prevVol = lastObservedStreamVolume
+        if (!pauseOnZeroVolume) {
+            lastObservedStreamVolume = curVol
+            pausedByZeroVolume = false
+            stopZeroVolumeResumeWatcher()
+            return
+        }
         lastObservedStreamVolume = curVol
         if (curVol <= 0) {
             if (player.isPlaying || player.playWhenReady) {
                 pausedByZeroVolume = true
                 player.pause()
+                startZeroVolumeResumeWatcherIfNeeded()
             }
-        } else if (prevVol <= 0 && pausedByZeroVolume) {
+        } else if (pausedByZeroVolume) {
             pausedByZeroVolume = false
+            stopZeroVolumeResumeWatcher()
             if (player.mediaItemCount > 0 && player.playbackState != Player.STATE_IDLE) {
                 player.play()
             }
@@ -246,10 +283,17 @@ class MikaPlaybackService : MediaSessionService() {
 
     private val volumeChangeReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
-            if (intent?.action != "android.media.VOLUME_CHANGED_ACTION") return
-            val stream = intent.getIntExtra("android.media.EXTRA_VOLUME_STREAM_TYPE", -1)
-            if (stream == AudioManager.STREAM_MUSIC || stream == -1) {
-                handleSystemMusicVolumeChange()
+            val action = intent?.action ?: return
+            when (action) {
+                "android.media.VOLUME_CHANGED_ACTION" -> {
+                    val stream = intent.getIntExtra("android.media.EXTRA_VOLUME_STREAM_TYPE", -1)
+                    if (stream == AudioManager.STREAM_MUSIC || stream == -1) {
+                        mainLooperHandler.post { handleSystemMusicVolumeChange() }
+                    }
+                }
+                Intent.ACTION_SCREEN_ON, Intent.ACTION_SCREEN_OFF -> {
+                    mainLooperHandler.post { handleSystemMusicVolumeChange() }
+                }
             }
         }
     }
@@ -257,7 +301,7 @@ class MikaPlaybackService : MediaSessionService() {
     private val volumeContentObserver = object : ContentObserver(Handler(Looper.getMainLooper())) {
         override fun onChange(selfChange: Boolean) {
             super.onChange(selfChange)
-            handleSystemMusicVolumeChange()
+            mainLooperHandler.post { handleSystemMusicVolumeChange() }
         }
     }
 
@@ -640,6 +684,7 @@ class MikaPlaybackService : MediaSessionService() {
                 lastPlaybackActiveElapsedMs = SystemClock.elapsedRealtime()
                 if (isPlaying) {
                     pausedByZeroVolume = false
+                    stopZeroVolumeResumeWatcher()
                     app.markUserInteraction()
                     if (player.audioSessionId != C.AUDIO_SESSION_ID_UNSET && player.audioSessionId != 0) {
                         app.audioEffectsController.attachToAudioSession(player.audioSessionId)
@@ -684,7 +729,10 @@ class MikaPlaybackService : MediaSessionService() {
         val initAudioManager = getSystemService(Context.AUDIO_SERVICE) as? AudioManager
         lastObservedStreamVolume = initAudioManager?.getStreamVolume(AudioManager.STREAM_MUSIC) ?: -1
         runCatching {
-            val filter = IntentFilter("android.media.VOLUME_CHANGED_ACTION")
+            val filter = IntentFilter("android.media.VOLUME_CHANGED_ACTION").apply {
+                addAction(Intent.ACTION_SCREEN_ON)
+                addAction(Intent.ACTION_SCREEN_OFF)
+            }
             if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
                 registerReceiver(volumeChangeReceiver, filter, Context.RECEIVER_EXPORTED)
             } else {
@@ -709,6 +757,11 @@ class MikaPlaybackService : MediaSessionService() {
                 jumpToFirstAfterQueue = settings.jumpToFirstAfterQueue
                 autoPlayOnNextPrevious = settings.autoPlayOnNextPrevious
                 previousButtonReplays = settings.previousButtonReplays
+                pauseOnZeroVolume = settings.pauseOnZeroVolume
+                if (!settings.pauseOnZeroVolume) {
+                    pausedByZeroVolume = false
+                    stopZeroVolumeResumeWatcher()
+                }
                 skipIntervalSec = settings.skipIntervalSec.coerceIn(3, 60)
                 killPlayerOnDismiss = settings.killPlayerOnDismiss
                 autoKillIdleMinutes = clampAutoKillIdleMinutes(settings.autoKillIdleMinutes)
@@ -1366,6 +1419,7 @@ class MikaPlaybackService : MediaSessionService() {
             isVolumeReceiverRegistered = false
         }
         runCatching { contentResolver.unregisterContentObserver(volumeContentObserver) }
+        stopZeroVolumeResumeWatcher()
         idleWatcherJob?.cancel()
         tailWatcherJob?.cancel()
         crossfadeJob?.cancel()

@@ -146,7 +146,12 @@ fun SongsScreen(
                             } else Modifier
                         )
                         .testTag("songs_list"),
-                    contentPadding = PaddingValues(start = 4.dp, end = 4.dp, top = 4.dp, bottom = 172.dp),
+                    contentPadding = PaddingValues(
+                        start = 4.dp,
+                        end = 4.dp,
+                        top = 4.dp,
+                        bottom = maxOf(172.dp, dev.sagor.mika.ui.theme.LocalMikaMiniPlayerBottomInset.current + 36.dp)
+                    ),
                     verticalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
                     items(

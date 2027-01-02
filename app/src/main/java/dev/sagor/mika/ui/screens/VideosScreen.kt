@@ -179,7 +179,10 @@ fun VideosScreen(
     var dragSelectActive by remember { mutableStateOf(false) }
     var infoVideo by remember { mutableStateOf<VideoItem?>(null) }
 
-    val bottomContentPadding = if (bottomNavVisible || selectedVideoUris.isNotEmpty()) 184.dp else 124.dp
+    val bottomContentPadding = maxOf(
+        if (bottomNavVisible || selectedVideoUris.isNotEmpty()) 184.dp else 136.dp,
+        dev.sagor.mika.ui.theme.LocalMikaMiniPlayerBottomInset.current + 36.dp
+    )
 
     LaunchedEffect(scrollToTopTrigger) {
         if (scrollToTopTrigger > 0) {
@@ -1682,6 +1685,20 @@ fun VideoItemDropdownMenu(
     onRemove: (() -> Unit)? = null,
     onExtractAudio: (() -> Unit)? = null
 ) {
+    var showCopyMoveDialog by remember { mutableStateOf(false) }
+    var showAdvancedSubmenu by remember { mutableStateOf(false) }
+    LaunchedEffect(expanded) {
+        if (!expanded) showAdvancedSubmenu = false
+    }
+    if (showCopyMoveDialog) {
+        dev.sagor.mika.ui.components.CopyOrMoveDialog(
+            itemCount = 1,
+            isVideo = true,
+            onDismiss = { showCopyMoveDialog = false },
+            onCopy = { onCopy?.invoke() },
+            onMove = { onMove?.invoke() }
+        )
+    }
     MikaDropdownMenu(
         expanded = expanded,
         onDismissRequest = onDismiss
@@ -1727,18 +1744,18 @@ fun VideoItemDropdownMenu(
                 onClick = { onDismiss(); onEditTags() }
             )
         }
-        if (onCopy != null) {
-            MikaDropdownMenuItem(
-                leadingIcon = { Icon(MikaIcons.Copy, null, modifier = Modifier.size(18.dp)) },
-                text = { Text("Copy to Folder", fontWeight = FontWeight.Bold) },
-                onClick = { onDismiss(); onCopy() }
-            )
-        }
-        if (onMove != null) {
+        if (onCopy != null || onMove != null) {
             MikaDropdownMenuItem(
                 leadingIcon = { Icon(MikaIcons.FolderMove, null, modifier = Modifier.size(18.dp)) },
-                text = { Text("Move to Folder", fontWeight = FontWeight.Bold) },
-                onClick = { onDismiss(); onMove() }
+                text = { Text("Copy / Move", fontWeight = FontWeight.Bold) },
+                onClick = {
+                    onDismiss()
+                    if (onCopy != null && onMove != null) {
+                        showCopyMoveDialog = true
+                    } else {
+                        (onCopy ?: onMove)?.invoke()
+                    }
+                }
             )
         }
         if (onHide != null) {
@@ -1757,10 +1774,28 @@ fun VideoItemDropdownMenu(
         }
         if (onExtractAudio != null) {
             MikaDropdownMenuItem(
-                leadingIcon = { Icon(MikaIcons.AudioSquare, null, modifier = Modifier.size(18.dp)) },
-                text = { Text("Extract Audio", fontWeight = FontWeight.Bold) },
-                onClick = { onDismiss(); onExtractAudio() }
+                leadingIcon = { Icon(MikaIcons.StyleTune, null, modifier = Modifier.size(18.dp)) },
+                trailingIcon = {
+                    Icon(
+                        imageVector = if (showAdvancedSubmenu) MikaIcons.ArrowDown else MikaIcons.ArrowRight,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp)
+                    )
+                },
+                text = { Text("Advanced", fontWeight = FontWeight.Bold) },
+                onClick = { showAdvancedSubmenu = !showAdvancedSubmenu }
             )
+            if (showAdvancedSubmenu) {
+                MikaDropdownMenuItem(
+                    leadingIcon = { Icon(MikaIcons.AudioSquare, null, modifier = Modifier.size(18.dp)) },
+                    text = { Text("Extract Audio", fontWeight = FontWeight.SemiBold) },
+                    onClick = {
+                        showAdvancedSubmenu = false
+                        onDismiss()
+                        onExtractAudio()
+                    }
+                )
+            }
         }
         if (onInfo != null) {
             MikaDropdownMenuItem(

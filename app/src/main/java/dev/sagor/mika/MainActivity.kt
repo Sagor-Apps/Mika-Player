@@ -1509,6 +1509,8 @@ fun MikaAppRoot(
     var playlistSongIdsToAdd by remember { mutableStateOf<List<Long>?>(null) }
     var folderTransferSongs by remember { mutableStateOf<List<Song>?>(null) }
     var folderTransferVideos by remember { mutableStateOf<List<VideoItem>?>(null) }
+    var copyMoveChoiceSongs by remember { mutableStateOf<List<Song>?>(null) }
+    var copyMoveChoiceVideos by remember { mutableStateOf<List<VideoItem>?>(null) }
     var folderTransferInitialMove by remember { mutableStateOf(false) }
     var customTransferTreeUri by remember { mutableStateOf<String?>(null) }
     var customTransferTreeLabel by remember { mutableStateOf<String?>(null) }
@@ -1881,6 +1883,8 @@ fun MikaAppRoot(
         playlistSongIdsToAdd != null ||
         folderTransferSongs != null ||
         folderTransferVideos != null ||
+        copyMoveChoiceSongs != null ||
+        copyMoveChoiceVideos != null ||
         listArtworkViewerSong != null ||
         showCreateSmartPlaylist ||
         editingSmartPlaylist != null
@@ -2048,7 +2052,7 @@ fun MikaAppRoot(
             val fallbackBottomInset = (if (showUnifiedMini && !showSongSelectionDock) fallbackMiniHeight else 0.dp) +
                 (if (!showSongSelectionDock) fallbackNavHeight else 0.dp)
             val measuredBottomInsetDp = with(density) { measuredBottomDockHeightPx.toDp() }
-            val extraBottomBreathing = if (showUnifiedMini) 14.dp else 0.dp
+            val extraBottomBreathing = if (showUnifiedMini) 24.dp else 0.dp
             val miniPlayerBottomInset = when {
                 showSongSelectionDock -> 0.dp
                 !showUnifiedMini && !showBottomNavBarDock -> 0.dp
@@ -3138,6 +3142,7 @@ fun MikaAppRoot(
                                 onSetUsePitchBlack = viewModel::setUsePitchBlack,
                                 onSetCustomDarkAccentColor = viewModel::setCustomDarkAccentColor,
                                 onSetSkipSilence = viewModel::setSkipSilence,
+                                onSetPauseOnZeroVolume = viewModel::setPauseOnZeroVolume,
                                 onSetCrossfadeEnabled = viewModel::setCrossfadeEnabled,
                                 onSetCrossfadeDurationMs = viewModel::setCrossfadeDurationMs,
                                 onSetCrossfadeTriggerLastSec = viewModel::setCrossfadeTriggerLastSec,
@@ -3932,7 +3937,7 @@ fun MikaAppRoot(
                         }
                         composable<MikaRoute.Radio> {
                             val radioVm: dev.sagor.mika.ui.viewmodel.RadioViewModel = viewModel()
-                            val bottomInsetDp = LocalMikaMiniPlayerBottomInset.current.value.toInt().coerceAtLeast(24) + 24
+                            val bottomInsetDp = LocalMikaMiniPlayerBottomInset.current.value.toInt().coerceAtLeast(24) + 36
                             Box(modifier = Modifier.fillMaxSize().statusBarsPadding()) {
                                 dev.sagor.mika.ui.screens.RadioScreen(
                                     viewModel = radioVm,
@@ -5248,9 +5253,11 @@ fun MikaAppRoot(
                             },
                             onReleaseTemporarySpeed = viewModel.videoPlaybackController::releaseTemporarySpeed,
                             onCycleResizeMode = viewModel.videoPlaybackController::cycleResizeMode,
+                            onSetResizeMode = viewModel.videoPlaybackController::setResizeMode,
                             onToggleLock = viewModel.videoPlaybackController::toggleControlsLocked,
                             onToggleMute = viewModel.videoPlaybackController::toggleMute,
                             onCycleRepeatMode = viewModel.videoPlaybackController::cycleRepeatMode,
+                            onSetRepeatMode = viewModel.videoPlaybackController::setRepeatMode,
                             isInPipMode = false,
                             onEnterPip = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) onEnterPip else null,
                             onVideoSurfaceBoundsChanged = onFullScreenVideoBoundsChanged,
@@ -5521,15 +5528,13 @@ fun MikaAppRoot(
                             }
                         }
                     },
-                    onConvertMedia = if (liveActionTargets.size == 1 && !primarySong.isLiveStream) {
-                        {
-                            converterTarget = if (primaryActionVideo != null) {
-                                dev.sagor.mika.media.MediaConverterTarget.fromVideo(primaryActionVideo)
-                            } else {
-                                dev.sagor.mika.media.MediaConverterTarget.fromSong(primarySong)
-                            }
+                    onCopyOrMove = {
+                        if (primaryActionVideo != null) {
+                            copyMoveChoiceVideos = listOf(primaryActionVideo)
+                        } else {
+                            copyMoveChoiceSongs = liveActionTargets
                         }
-                    } else null
+                    }
                 )
             }
 
@@ -5579,13 +5584,9 @@ fun MikaAppRoot(
                     onOpenMoveDialog = {
                         songActionViewModel.dismissAdvanced()
                         if (advVideo != null) {
-                            viewModel.refreshVideoFolders()
-                            folderTransferInitialMove = true
-                            folderTransferVideos = listOf(advVideo)
+                            copyMoveChoiceVideos = listOf(advVideo)
                         } else {
-                            viewModel.refreshDeviceFolders()
-                            folderTransferInitialMove = true
-                            folderTransferSongs = listOf(advSong)
+                            copyMoveChoiceSongs = listOf(advSong)
                         }
                     },
                     onOpenRenameDialog = {
@@ -5625,7 +5626,16 @@ fun MikaAppRoot(
                     },
                     onOpenColorPalette = {
                         songActionViewModel.openColorPalette { s -> viewModel.extractSongPaletteSwatches(s) }
-                    }
+                    },
+                    onConvertMedia = if (!advSong.isLiveStream) {
+                        {
+                            converterTarget = if (advVideo != null) {
+                                dev.sagor.mika.media.MediaConverterTarget.fromVideo(advVideo)
+                            } else {
+                                dev.sagor.mika.media.MediaConverterTarget.fromSong(advSong)
+                            }
+                        }
+                    } else null
                 )
             }
 
@@ -6024,6 +6034,42 @@ fun MikaAppRoot(
                     existingPlaylists = smartPlaylists.map { it.smartPlaylist },
                     existingNamesLowercase = allPlaylistNamesLowercase,
                     scopeOptions = smartScopeOptions
+                )
+            }
+
+            copyMoveChoiceSongs?.let { targets ->
+                dev.sagor.mika.ui.components.CopyOrMoveDialog(
+                    itemCount = targets.size,
+                    isVideo = false,
+                    onDismiss = { copyMoveChoiceSongs = null },
+                    onCopy = {
+                        viewModel.refreshDeviceFolders()
+                        folderTransferInitialMove = false
+                        folderTransferSongs = targets
+                    },
+                    onMove = {
+                        viewModel.refreshDeviceFolders()
+                        folderTransferInitialMove = true
+                        folderTransferSongs = targets
+                    }
+                )
+            }
+
+            copyMoveChoiceVideos?.let { targets ->
+                dev.sagor.mika.ui.components.CopyOrMoveDialog(
+                    itemCount = targets.size,
+                    isVideo = true,
+                    onDismiss = { copyMoveChoiceVideos = null },
+                    onCopy = {
+                        viewModel.refreshVideoFolders()
+                        folderTransferInitialMove = false
+                        folderTransferVideos = targets
+                    },
+                    onMove = {
+                        viewModel.refreshVideoFolders()
+                        folderTransferInitialMove = true
+                        folderTransferVideos = targets
+                    }
                 )
             }
 

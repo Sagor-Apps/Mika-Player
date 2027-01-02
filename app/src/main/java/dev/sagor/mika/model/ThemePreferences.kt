@@ -299,6 +299,7 @@ data class AppSettings(
     val jumpToFirstAfterQueue: Boolean = true,
     val previousButtonReplays: Boolean = false,
     val autoPlayOnNextPrevious: Boolean = true,
+    val pauseOnZeroVolume: Boolean = true,
     val restorePositionMinDurationMin: Int = 10,
     // Background & Notification Playback
     val killPlayerOnDismiss: KillPlayerOnDismissMode = KillPlayerOnDismissMode.IF_NOT_PLAYING,

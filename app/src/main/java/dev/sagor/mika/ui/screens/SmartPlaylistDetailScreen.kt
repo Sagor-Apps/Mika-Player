@@ -299,7 +299,11 @@ fun SmartPlaylistDetailScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .testTag("smart_playlist_detail_screen"),
-                contentPadding = PaddingValues(start = 10.dp, end = 10.dp, bottom = 120.dp),
+                contentPadding = PaddingValues(
+                    start = 10.dp,
+                    end = 10.dp,
+                    bottom = maxOf(156.dp, dev.sagor.mika.ui.theme.LocalMikaMiniPlayerBottomInset.current + 36.dp)
+                ),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 item {

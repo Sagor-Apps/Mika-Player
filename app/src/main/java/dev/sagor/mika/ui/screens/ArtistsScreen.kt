@@ -103,7 +103,12 @@ fun ArtistsScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .testTag("artists_screen"),
-            contentPadding = PaddingValues(start = 10.dp, end = 10.dp, top = 4.dp, bottom = 120.dp),
+            contentPadding = PaddingValues(
+                start = 10.dp,
+                end = 10.dp,
+                top = 4.dp,
+                bottom = maxOf(156.dp, dev.sagor.mika.ui.theme.LocalMikaMiniPlayerBottomInset.current + 36.dp)
+            ),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             items(artists, key = { "${it.id}_${it.name}" }, contentType = { "artist_row" }) { artist ->
@@ -232,7 +237,9 @@ fun ArtistDetailScreen(
             LazyColumn(
                 state = listState,
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(bottom = 120.dp),
+                contentPadding = PaddingValues(
+                    bottom = maxOf(156.dp, dev.sagor.mika.ui.theme.LocalMikaMiniPlayerBottomInset.current + 36.dp)
+                ),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 item {

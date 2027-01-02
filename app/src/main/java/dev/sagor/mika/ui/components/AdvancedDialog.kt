@@ -88,7 +88,8 @@ fun AdvancedDialog(
     onOpenSetAsDialog: () -> Unit,
     onReindexArtwork: () -> Unit,
     onReindexMetadata: () -> Unit,
-    onOpenColorPalette: () -> Unit
+    onOpenColorPalette: () -> Unit,
+    onConvertMedia: (() -> Unit)? = null
 ) {
     val mikaColors = LocalMikaColors.current
     val scope = rememberCoroutineScope()
@@ -261,7 +262,7 @@ fun AdvancedDialog(
                                 verticalArrangement = Arrangement.spacedBy(2.dp)
                             ) {
                                 Text(
-                                    text = "Move",
+                                    text = "Copy / Move",
                                     style = MaterialTheme.typography.bodyLarge.copy(
                                         fontSize = 16.sp,
                                         fontWeight = FontWeight.Bold
@@ -336,6 +337,22 @@ fun AdvancedDialog(
                             onClick = { closeWithAnimation(onOpenSetAsDialog) },
                             modifier = Modifier.testTag("advanced_row_set_as")
                         )
+
+                        // 7b. Convert Format / Extract Audio
+                        if (onConvertMedia != null) {
+                            val isVideoTarget = song.mimeType.startsWith("video/", ignoreCase = true)
+                            AdvancedDialogRow(
+                                icon = if (isVideoTarget) MikaIcons.AudioSquare else MikaIcons.SwapHorizontal,
+                                title = if (isVideoTarget) "Extract Audio" else "Convert Format",
+                                subtitle = if (isVideoTarget) {
+                                    "Save audio track as M4A, WAV or OGG"
+                                } else {
+                                    "Convert to M4A, WAV or OGG"
+                                },
+                                onClick = { closeWithAnimation(onConvertMedia) },
+                                modifier = Modifier.testTag("advanced_row_convert_media")
+                            )
+                        }
 
                         // 8. Re-index (Artwork x, Metadata x)
                         Row(

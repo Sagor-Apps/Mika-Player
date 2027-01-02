@@ -1082,6 +1082,10 @@ class VideoPlaybackController(
         _state.value = _state.value.copy(resizeMode = next)
     }
 
+    fun setResizeMode(mode: VideoResizeMode) {
+        _state.value = _state.value.copy(resizeMode = mode)
+    }
+
     fun setFullScreen(open: Boolean) {
         _state.value = _state.value.copy(isFullScreenOpen = open)
     }

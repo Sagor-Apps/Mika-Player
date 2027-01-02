@@ -203,6 +203,7 @@ fun SettingsScreen(
     onSetUsePitchBlack: (Boolean) -> Unit = {},
     onSetCustomDarkAccentColor: (Long) -> Unit = {},
     onSetSkipSilence: (Boolean) -> Unit = {},
+    onSetPauseOnZeroVolume: (Boolean) -> Unit = {},
     onSetCrossfadeEnabled: (Boolean) -> Unit = {},
     onSetCrossfadeDurationMs: (Int) -> Unit = {},
     onSetCrossfadeTriggerLastSec: (Int) -> Unit = {},
@@ -1086,18 +1087,21 @@ fun SettingsScreen(
                             "home_sections" to 7,
                             "statistics_layout" to 8,
                             "stats_sections" to 8,
-                            "party_mode_and_resume_ui" to 9
+                            "party_mode_and_resume_ui" to 9,
+                            "resume_ui" to 9,
+                            "library_fab_action" to 9
                         )
                         SettingsCategory.NAVIGATION -> mapOf(
                             "bottom_destinations" to 0,
+                            "bottom_destinations_list" to 0,
                             "nav_tabs" to 0,
                             "bottom_nav_style" to 0,
                             "nav_bar_position" to 0
                         )
                         SettingsCategory.LYRICS -> mapOf(
-                            "lyrics_simple_line" to 0,
-                            "lyrics_normal_view" to 1,
-                            "lyrics_expanded_view" to 2
+                            "lyrics_simple_line" to 1,
+                            "lyrics_normal_view" to 2,
+                            "lyrics_expanded_view" to 3
                         )
                         SettingsCategory.NOTIFICATION -> mapOf(
                             "notification_style" to 0,
@@ -1319,6 +1323,7 @@ fun SettingsScreen(
                                     onSetRestorePositionMinDurationMin = onSetRestorePositionMinDurationMin,
                                     onSetRememberLastPosition = onSetRememberLastPosition,
                                     onSetAllowSimultaneousPlayback = onSetAllowSimultaneousPlayback,
+                                    onSetPauseOnZeroVolume = onSetPauseOnZeroVolume,
                                     onSetAutoPlayOnNextPrevious = onSetAutoPlayOnNextPrevious,
                                     onSetKillPlayerOnDismiss = onSetKillPlayerOnDismiss,
                                     onSetOnNotificationTap = onSetOnNotificationTap,

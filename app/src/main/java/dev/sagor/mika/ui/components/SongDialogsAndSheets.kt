@@ -114,6 +114,22 @@ fun SongActionsSheet(
 ) {
 
     val accent = MaterialTheme.colorScheme.primary
+    var showCopyMoveDialog by remember { mutableStateOf(false) }
+    if (showCopyMoveDialog) {
+        CopyOrMoveDialog(
+            itemCount = 1,
+            isVideo = false,
+            onDismiss = { showCopyMoveDialog = false },
+            onCopy = {
+                onDismiss()
+                onCopyToFolder?.invoke()
+            },
+            onMove = {
+                onDismiss()
+                onMoveToFolder?.invoke()
+            }
+        )
+    }
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false)
@@ -245,24 +261,18 @@ fun SongActionsSheet(
                             onRenameFile()
                         }
                     }
-                    if (onCopyToFolder != null) {
+                    if (onCopyToFolder != null || onMoveToFolder != null) {
                         ActionDialogRow(
-                            icon = MikaIcons.Copy,
-                            label = "Copy to folder",
-                            modifier = Modifier.testTag("song_action_copy_folder")
+                            icon = MikaIcons.FolderMove,
+                            label = "Copy / Move",
+                            modifier = Modifier.testTag("song_action_copy_move_folder")
                         ) {
-                            onDismiss()
-                            onCopyToFolder()
-                        }
-                    }
-                    if (onMoveToFolder != null) {
-                        ActionDialogRow(
-                            icon = MikaIcons.FolderAdd,
-                            label = "Move to folder",
-                            modifier = Modifier.testTag("song_action_move_folder")
-                        ) {
-                            onDismiss()
-                            onMoveToFolder()
+                            if (onCopyToFolder != null && onMoveToFolder != null) {
+                                showCopyMoveDialog = true
+                            } else {
+                                onDismiss()
+                                (onCopyToFolder ?: onMoveToFolder)?.invoke()
+                            }
                         }
                     }
                     ActionDialogRow(MikaIcons.InfoCircle, "Song information") {

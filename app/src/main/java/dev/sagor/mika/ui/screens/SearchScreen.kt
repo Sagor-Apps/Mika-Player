@@ -548,7 +548,11 @@ fun SearchScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(padding),
-                contentPadding = PaddingValues(start = 10.dp, end = 10.dp, bottom = 120.dp),
+                contentPadding = PaddingValues(
+                    start = 10.dp,
+                    end = 10.dp,
+                    bottom = maxOf(156.dp, dev.sagor.mika.ui.theme.LocalMikaMiniPlayerBottomInset.current + 36.dp)
+                ),
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 if (results.songs.isNotEmpty() && (activeFilter == SearchScopeFilter.ALL || activeFilter == SearchScopeFilter.SONGS)) {

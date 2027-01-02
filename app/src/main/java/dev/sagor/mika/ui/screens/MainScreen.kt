@@ -1186,7 +1186,12 @@ private fun EmbeddedGenresTab(
                 modifier = Modifier
                     .fillMaxSize()
                     .testTag("tab_genres_list"),
-                contentPadding = PaddingValues(start = 10.dp, end = 10.dp, top = 8.dp, bottom = 172.dp),
+                contentPadding = PaddingValues(
+                    start = 10.dp,
+                    end = 10.dp,
+                    top = 8.dp,
+                    bottom = maxOf(172.dp, dev.sagor.mika.ui.theme.LocalMikaMiniPlayerBottomInset.current + 36.dp)
+                ),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 items(genres, key = { it.name }) { genre ->
@@ -1321,7 +1326,12 @@ private fun EmbeddedCollectionTab(
                         } else Modifier
                     )
                     .testTag("tab_${title.lowercase().replace(' ', '_')}_list"),
-                contentPadding = PaddingValues(start = 10.dp, end = 10.dp, top = 4.dp, bottom = 172.dp),
+                contentPadding = PaddingValues(
+                    start = 10.dp,
+                    end = 10.dp,
+                    top = 4.dp,
+                    bottom = maxOf(172.dp, dev.sagor.mika.ui.theme.LocalMikaMiniPlayerBottomInset.current + 36.dp)
+                ),
                 verticalArrangement = Arrangement.spacedBy(2.dp)
             ) {
                 items(songs, key = { it.id }, contentType = { "song_row" }) { song ->

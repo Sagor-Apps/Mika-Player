@@ -1,5 +1,7 @@
 package dev.sagor.mika.ui.screens.settings
 
+import dev.sagor.mika.ui.screens.settings.components.SettingsIconBadge
+import dev.sagor.mika.ui.screens.settings.components.SettingsTintedSectionHeader
 import android.graphics.Color as AndroidColor
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
@@ -457,16 +459,12 @@ internal fun SettingsSectionCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 14.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Text(
-                text = title.uppercase(Locale.US),
-                style = MaterialTheme.typography.labelSmall.copy(
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = androidx.compose.ui.unit.TextUnit(0.85f, androidx.compose.ui.unit.TextUnitType.Sp)
-                ),
-                color = MaterialTheme.colorScheme.primary
+            SettingsTintedSectionHeader(
+                title = title,
+                accent = MaterialTheme.colorScheme.primary
             )
             content()
         }
@@ -477,7 +475,8 @@ internal fun SettingsSectionCard(
 internal fun SettingsSwitchRow(
     title: String,
     checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit
+    onCheckedChange: (Boolean) -> Unit,
+    icon: ImageVector? = MikaIcons.StyleTune
 ) {
     Row(
         modifier = Modifier
@@ -486,9 +485,12 @@ internal fun SettingsSwitchRow(
             .clip(RoundedCornerShape(12.dp))
             .clickable { onCheckedChange(!checked) }
             .padding(horizontal = 2.dp, vertical = 6.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
+        if (icon != null) {
+            SettingsIconBadge(icon = icon)
+        }
         Text(
             text = title,
             style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
@@ -505,7 +507,8 @@ internal fun SettingsSwitchRowWithSubtitle(
     subtitle: String,
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    icon: ImageVector? = MikaIcons.StyleTune
 ) {
     Row(
         modifier = modifier
@@ -514,13 +517,16 @@ internal fun SettingsSwitchRowWithSubtitle(
             .clip(RoundedCornerShape(12.dp))
             .clickable { onCheckedChange(!checked) }
             .padding(horizontal = 2.dp, vertical = 6.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
+        if (icon != null) {
+            SettingsIconBadge(icon = icon)
+        }
         Column(
             modifier = Modifier
                 .weight(1f)
-                .padding(end = 12.dp),
+                .padding(end = 8.dp),
             verticalArrangement = Arrangement.spacedBy(2.dp)
         ) {
             Text(
@@ -557,20 +563,13 @@ internal fun SettingsActionRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Box(
-            modifier = Modifier
-                .size(40.dp)
-                .clip(RoundedCornerShape(12.dp))
-                .background(accent.copy(alpha = 0.14f)),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = accent,
-                modifier = Modifier.size(24.dp)
-            )
-        }
+        SettingsIconBadge(
+            icon = icon,
+            tint = accent,
+            size = 40.dp,
+            iconSize = 22.dp,
+            cornerRadius = 11.dp
+        )
         Column(modifier = Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
             Text(
@@ -619,6 +618,7 @@ internal fun SettingsCollapsibleGroupCard(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .background(accent.copy(alpha = 0.08f))
                     .clickable { expanded = !expanded }
                     .padding(horizontal = 12.dp, vertical = 10.dp)
                     .testTag(testTag),
@@ -714,7 +714,7 @@ internal fun ExtrasSwitchRow(
             .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Icon(icon, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(21.dp))
+        SettingsIconBadge(icon = icon)
         Spacer(Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
@@ -748,7 +748,7 @@ internal fun ColorSwatchSettingRow(
             .testTag(testTag),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Icon(icon, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(21.dp))
+        SettingsIconBadge(icon = icon)
         Spacer(Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)

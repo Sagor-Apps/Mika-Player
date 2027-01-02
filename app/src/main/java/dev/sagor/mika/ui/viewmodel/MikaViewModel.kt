@@ -3821,6 +3821,10 @@ class MikaViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch { repository.settingsDataStore.updateSkipSilence(enabled) }
     }
 
+    fun setPauseOnZeroVolume(enabled: Boolean) {
+        viewModelScope.launch { repository.settingsDataStore.updatePauseOnZeroVolume(enabled) }
+    }
+
     fun setCrossfadeEnabled(enabled: Boolean) {
         viewModelScope.launch { repository.settingsDataStore.updateCrossfadeEnabled(enabled) }
     }

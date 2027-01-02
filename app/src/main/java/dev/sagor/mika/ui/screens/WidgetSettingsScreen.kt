@@ -8,6 +8,7 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -27,6 +28,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -412,144 +414,145 @@ fun WidgetSettingsScreen(
                 }
 
                 item {
-                    Spacer(Modifier.height(2.dp))
                     WidgetSectionHeader("APPEARANCE", accent)
-                }
-                item {
-                    WidgetEnumSelectorCard(
-                        title = "Theme",
-                        options = WidgetThemeMode.entries,
-                        selected = draft.theme,
-                        labelOf = { it.label },
-                        onSelect = { draft = draft.copy(theme = it) }
-                    )
-                }
-                item {
-                    WidgetSwitchGroupCard(
-                        items = listOf(
-                            Triple("Colors from artwork", draft.colorsFromArtwork) { v: Boolean -> draft = draft.copy(colorsFromArtwork = v) },
-                            Triple("Subtle border ring", draft.showBorder) { v: Boolean -> draft = draft.copy(showBorder = v) },
-                            Triple("Pill play button", draft.pillButtons) { v: Boolean -> draft = draft.copy(pillButtons = v) }
+                    Spacer(Modifier.height(6.dp))
+                    WidgetUnifiedSectionCard {
+                        WidgetInlineDropdownRow(
+                            title = "Theme",
+                            icon = MikaIcons.Sun,
+                            options = WidgetThemeMode.entries,
+                            selected = draft.theme,
+                            labelOf = { it.label },
+                            onSelect = { draft = draft.copy(theme = it) }
                         )
-                    )
-                }
-                item {
-                    WidgetEnumSelectorCard(
-                        title = "Background",
-                        options = WidgetBackgroundStyle.entries,
-                        selected = draft.backgroundStyle,
-                        labelOf = { it.label },
-                        onSelect = { draft = draft.copy(backgroundStyle = it) }
-                    )
-                }
-                item {
-                    WidgetEnumSelectorCard(
-                        title = "Artwork effect",
-                        options = WidgetArtworkEffect.entries,
-                        selected = draft.artworkEffect,
-                        labelOf = { it.label },
-                        onSelect = { draft = draft.copy(artworkEffect = it) }
-                    )
-                }
-                item {
-                    WidgetSliderCard(
-                        title = "Background opacity",
-                        valueLabel = "${(draft.backgroundOpacity * 100).roundToInt()}%",
-                        value = draft.backgroundOpacity,
-                        valueRange = 0f..1f,
-                        onValueChange = { draft = draft.copy(backgroundOpacity = it) }
-                    )
-                }
-                item {
-                    WidgetSliderCard(
-                        title = "Corner radius",
-                        valueLabel = "${draft.cornerRadiusDp}dp",
-                        value = draft.cornerRadiusDp.toFloat(),
-                        valueRange = 0f..32f,
-                        onValueChange = { draft = draft.copy(cornerRadiusDp = it.roundToInt()) }
-                    )
-                }
-                item {
-                    WidgetSliderCard(
-                        title = "Artwork rounding",
-                        valueLabel = "${draft.artworkRoundingPct}%",
-                        value = draft.artworkRoundingPct.toFloat(),
-                        valueRange = 0f..50f,
-                        onValueChange = { draft = draft.copy(artworkRoundingPct = it.roundToInt()) }
-                    )
+                        WidgetThinDivider()
+                        WidgetInlineSwitchRows(
+                            items = listOf(
+                                Triple("Colors from artwork", draft.colorsFromArtwork) { v: Boolean -> draft = draft.copy(colorsFromArtwork = v) },
+                                Triple("Subtle border ring", draft.showBorder) { v: Boolean -> draft = draft.copy(showBorder = v) },
+                                Triple("Pill play button", draft.pillButtons) { v: Boolean -> draft = draft.copy(pillButtons = v) }
+                            )
+                        )
+                        WidgetThinDivider()
+                        WidgetInlineDropdownRow(
+                            title = "Background",
+                            icon = MikaIcons.Palette,
+                            options = WidgetBackgroundStyle.entries,
+                            selected = draft.backgroundStyle,
+                            labelOf = { it.label },
+                            onSelect = { draft = draft.copy(backgroundStyle = it) }
+                        )
+                        WidgetThinDivider()
+                        WidgetInlineDropdownRow(
+                            title = "Artwork effect",
+                            icon = MikaIcons.MagicPen,
+                            options = WidgetArtworkEffect.entries,
+                            selected = draft.artworkEffect,
+                            labelOf = { it.label },
+                            onSelect = { draft = draft.copy(artworkEffect = it) }
+                        )
+                        WidgetThinDivider()
+                        WidgetInlineSliderRow(
+                            title = "Background opacity",
+                            icon = MikaIcons.EyeSlash,
+                            valueLabel = "${(draft.backgroundOpacity * 100).roundToInt()}%",
+                            value = draft.backgroundOpacity,
+                            valueRange = 0f..1f,
+                            onValueChange = { draft = draft.copy(backgroundOpacity = it) }
+                        )
+                        WidgetThinDivider()
+                        WidgetInlineSliderRow(
+                            title = "Corner radius",
+                            icon = MikaIcons.StyleTune,
+                            valueLabel = "${draft.cornerRadiusDp}dp",
+                            value = draft.cornerRadiusDp.toFloat(),
+                            valueRange = 0f..32f,
+                            onValueChange = { draft = draft.copy(cornerRadiusDp = it.roundToInt()) }
+                        )
+                        WidgetThinDivider()
+                        WidgetInlineSliderRow(
+                            title = "Artwork rounding",
+                            icon = MikaIcons.Disc,
+                            valueLabel = "${draft.artworkRoundingPct}%",
+                            value = draft.artworkRoundingPct.toFloat(),
+                            valueRange = 0f..50f,
+                            onValueChange = { draft = draft.copy(artworkRoundingPct = it.roundToInt()) }
+                        )
+                    }
                 }
 
                 item {
-                    Spacer(Modifier.height(4.dp))
                     WidgetSectionHeader("LAYOUT", accent)
-                }
-                item {
-                    WidgetSliderCard(
-                        title = "Content size",
-                        valueLabel = "${draft.contentSizePct}%",
-                        value = draft.contentSizePct.toFloat(),
-                        valueRange = 70f..130f,
-                        onValueChange = { draft = draft.copy(contentSizePct = it.roundToInt()) }
-                    )
-                }
-                item {
-                    WidgetSliderCard(
-                        title = "Artwork size",
-                        valueLabel = "${draft.artworkSizePct}%",
-                        value = draft.artworkSizePct.toFloat(),
-                        valueRange = 60f..130f,
-                        onValueChange = { draft = draft.copy(artworkSizePct = it.roundToInt()) }
-                    )
-                }
-                item {
-                    WidgetSwitchGroupCard(
-                        items = listOf(
-                            Triple("Artwork", draft.showArtwork) { v: Boolean -> draft = draft.copy(showArtwork = v) },
-                            Triple("Title", draft.showTitle) { v: Boolean -> draft = draft.copy(showTitle = v) },
-                            Triple("Subtitle", draft.showSubtitle) { v: Boolean -> draft = draft.copy(showSubtitle = v) }
+                    Spacer(Modifier.height(6.dp))
+                    WidgetUnifiedSectionCard {
+                        WidgetInlineSliderRow(
+                            title = "Content size",
+                            icon = MikaIcons.Fullscreen,
+                            valueLabel = "${draft.contentSizePct}%",
+                            value = draft.contentSizePct.toFloat(),
+                            valueRange = 70f..130f,
+                            onValueChange = { draft = draft.copy(contentSizePct = it.roundToInt()) }
                         )
-                    )
+                        WidgetThinDivider()
+                        WidgetInlineSliderRow(
+                            title = "Artwork size",
+                            icon = MikaIcons.Disc,
+                            valueLabel = "${draft.artworkSizePct}%",
+                            value = draft.artworkSizePct.toFloat(),
+                            valueRange = 60f..130f,
+                            onValueChange = { draft = draft.copy(artworkSizePct = it.roundToInt()) }
+                        )
+                        WidgetThinDivider()
+                        WidgetInlineSwitchRows(
+                            items = listOf(
+                                Triple("Artwork", draft.showArtwork) { v: Boolean -> draft = draft.copy(showArtwork = v) },
+                                Triple("Title", draft.showTitle) { v: Boolean -> draft = draft.copy(showTitle = v) },
+                                Triple("Subtitle", draft.showSubtitle) { v: Boolean -> draft = draft.copy(showSubtitle = v) }
+                            )
+                        )
+                    }
                 }
 
                 item {
-                    Spacer(Modifier.height(4.dp))
                     WidgetSectionHeader("CONTROLS", accent)
-                }
-                item {
-                    WidgetSwitchGroupCard(
-                        items = listOf(
-                            Triple("Favourite", draft.showFavourite) { v: Boolean -> draft = draft.copy(showFavourite = v) },
-                            Triple("Previous", draft.showPrevious) { v: Boolean -> draft = draft.copy(showPrevious = v) },
-                            Triple("Play / Pause", draft.showPlayPause) { v: Boolean -> draft = draft.copy(showPlayPause = v) },
-                            Triple("Next", draft.showNext) { v: Boolean -> draft = draft.copy(showNext = v) },
-                            Triple("Repeat mode", draft.showRepeat) { v: Boolean -> draft = draft.copy(showRepeat = v) },
-                            Triple("Shuffle", draft.showShuffle) { v: Boolean -> draft = draft.copy(showShuffle = v) },
-                            Triple("Stop", draft.showStop) { v: Boolean -> draft = draft.copy(showStop = v) }
+                    Spacer(Modifier.height(6.dp))
+                    WidgetUnifiedSectionCard {
+                        WidgetInlineSwitchRows(
+                            items = listOf(
+                                Triple("Favourite", draft.showFavourite) { v: Boolean -> draft = draft.copy(showFavourite = v) },
+                                Triple("Previous", draft.showPrevious) { v: Boolean -> draft = draft.copy(showPrevious = v) },
+                                Triple("Play / Pause", draft.showPlayPause) { v: Boolean -> draft = draft.copy(showPlayPause = v) },
+                                Triple("Next", draft.showNext) { v: Boolean -> draft = draft.copy(showNext = v) },
+                                Triple("Repeat mode", draft.showRepeat) { v: Boolean -> draft = draft.copy(showRepeat = v) },
+                                Triple("Shuffle", draft.showShuffle) { v: Boolean -> draft = draft.copy(showShuffle = v) },
+                                Triple("Stop", draft.showStop) { v: Boolean -> draft = draft.copy(showStop = v) }
+                            )
                         )
-                    )
+                    }
                 }
 
                 item {
-                    Spacer(Modifier.height(4.dp))
                     WidgetSectionHeader("TAP ACTIONS", accent)
-                }
-                item {
-                    WidgetEnumSelectorCard(
-                        title = "Widget",
-                        options = WidgetTapAction.entries,
-                        selected = draft.widgetTapAction,
-                        labelOf = { it.label },
-                        onSelect = { draft = draft.copy(widgetTapAction = it) }
-                    )
-                }
-                item {
-                    WidgetEnumSelectorCard(
-                        title = "Artwork",
-                        options = WidgetTapAction.entries,
-                        selected = draft.artworkTapAction,
-                        labelOf = { it.label },
-                        onSelect = { draft = draft.copy(artworkTapAction = it) }
-                    )
+                    Spacer(Modifier.height(6.dp))
+                    WidgetUnifiedSectionCard {
+                        WidgetInlineDropdownRow(
+                            title = "Widget",
+                            icon = MikaIcons.HomeLinear,
+                            options = WidgetTapAction.entries,
+                            selected = draft.widgetTapAction,
+                            labelOf = { it.label },
+                            onSelect = { draft = draft.copy(widgetTapAction = it) }
+                        )
+                        WidgetThinDivider()
+                        WidgetInlineDropdownRow(
+                            title = "Artwork",
+                            icon = MikaIcons.Disc,
+                            options = WidgetTapAction.entries,
+                            selected = draft.artworkTapAction,
+                            labelOf = { it.label },
+                            onSelect = { draft = draft.copy(artworkTapAction = it) }
+                        )
+                    }
                 }
             }
         }
@@ -898,85 +901,92 @@ private fun PreviewControlsRow(
 
 @Composable
 private fun WidgetSectionHeader(title: String, accent: Color) {
-    Text(
-        text = title,
-        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-        color = accent,
-        modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
+    dev.sagor.mika.ui.screens.settings.components.SettingsTintedSectionHeader(
+        title = title,
+        accent = accent
     )
 }
 
 @Composable
-private fun WidgetSwitchCard(
-    title: String,
-    checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit
+private fun WidgetUnifiedSectionCard(
+    content: @Composable ColumnScope.() -> Unit
 ) {
     Surface(
-        shape = RoundedCornerShape(12.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
-        modifier = Modifier.clickable { onCheckedChange(!checked) }
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
-            MikaSwitch(checked = checked, onCheckedChange = onCheckedChange)
-        }
-    }
-}
-
-@Composable
-private fun WidgetSwitchGroupCard(
-    items: List<Triple<String, Boolean, (Boolean) -> Unit>>
-) {
-    Surface(
-        shape = RoundedCornerShape(12.dp),
+        shape = dev.sagor.mika.ui.theme.mikaRoundedShape(),
         color = MaterialTheme.colorScheme.surfaceContainerLow,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
     ) {
-        Column(modifier = Modifier.padding(vertical = 4.dp)) {
-            items.forEach { (title, checked, onChange) ->
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { onChange(!checked) }
-                        .padding(horizontal = 16.dp, vertical = 9.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
-                    MikaSwitch(checked = checked, onCheckedChange = onChange)
-                }
-            }
+        Column(modifier = Modifier.padding(vertical = 2.dp), content = content)
+    }
+}
+
+@Composable
+private fun WidgetThinDivider() {
+    HorizontalDivider(
+        modifier = Modifier.padding(start = 62.dp, end = 14.dp),
+        thickness = 0.75.dp,
+        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.28f)
+    )
+}
+
+private fun widgetIconForLabel(label: String): androidx.compose.ui.graphics.vector.ImageVector = when {
+    label.contains("Color", true) -> MikaIcons.Palette
+    label.contains("Border", true) -> MikaIcons.StyleTune
+    label.contains("Pill", true) || label.contains("Play", true) -> MikaIcons.PlayBold
+    label.contains("Artwork", true) -> MikaIcons.Disc
+    label.contains("Title", true) -> MikaIcons.MusicNote
+    label.contains("Subtitle", true) -> MikaIcons.User
+    label.contains("Fav", true) -> MikaIcons.HeartLinear
+    label.contains("Prev", true) -> MikaIcons.PreviousBold
+    label.contains("Next", true) -> MikaIcons.NextBold
+    label.contains("Repeat", true) -> MikaIcons.Repeat
+    label.contains("Shuffle", true) -> MikaIcons.Shuffle
+    label.contains("Stop", true) -> MikaIcons.Stop
+    else -> MikaIcons.StyleTune
+}
+
+@Composable
+private fun WidgetInlineSwitchRows(
+    items: List<Triple<String, Boolean, (Boolean) -> Unit>>
+) {
+    items.forEachIndexed { idx, (title, checked, onChange) ->
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable { onChange(!checked) }
+                .padding(horizontal = 14.dp, vertical = 9.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            dev.sagor.mika.ui.screens.settings.components.SettingsIconBadge(
+                icon = widgetIconForLabel(title)
+            )
+            Text(title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+            MikaSwitch(checked = checked, onCheckedChange = onChange)
+        }
+        if (idx < items.lastIndex) {
+            WidgetThinDivider()
         }
     }
 }
 
 @Composable
-private fun WidgetSliderCard(
+private fun WidgetInlineSliderRow(
     title: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
     valueLabel: String,
     value: Float,
     valueRange: ClosedFloatingPointRange<Float>,
     onValueChange: (Float) -> Unit
 ) {
     var showDialog by remember { mutableStateOf(false) }
-    Surface(
-        shape = dev.sagor.mika.ui.theme.mikaRoundedShape(),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
-    ) {
-        dev.sagor.mika.ui.components.MikaSliderSettingRow(
-            title = title,
-            valueText = valueLabel,
-            onClick = { showDialog = true },
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
-        )
-    }
+    dev.sagor.mika.ui.components.MikaSliderSettingRow(
+        title = title,
+        valueText = valueLabel,
+        icon = icon,
+        onClick = { showDialog = true },
+        modifier = Modifier.padding(horizontal = 10.dp, vertical = 2.dp)
+    )
     if (showDialog) {
         dev.sagor.mika.ui.components.MikaSliderSettingDialog(
             title = title,
@@ -995,8 +1005,9 @@ private fun WidgetSliderCard(
 }
 
 @Composable
-private fun <T> WidgetEnumSelectorCard(
+private fun <T> WidgetInlineDropdownRow(
     title: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
     options: List<T>,
     selected: T,
     labelOf: (T) -> String,
@@ -1010,19 +1021,14 @@ private fun <T> WidgetEnumSelectorCard(
             )
         }
     }
-    Surface(
-        shape = RoundedCornerShape(12.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
-    ) {
-        SettingsDropdownRow(
-            title = title,
-            selectedValue = selected,
-            options = dropdownOptions,
-            onSelect = onSelect,
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
-            rowTestTag = "widget_dropdown_${title.lowercase().replace(' ', '_')}",
-            popupTestTag = "widget_dropdown_popup_${title.lowercase().replace(' ', '_')}"
-        )
-    }
+    SettingsDropdownRow(
+        title = title,
+        leadingIcon = icon,
+        selectedValue = selected,
+        options = dropdownOptions,
+        onSelect = onSelect,
+        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+        rowTestTag = "widget_dropdown_${title.lowercase().replace(' ', '_')}",
+        popupTestTag = "widget_dropdown_popup_${title.lowercase().replace(' ', '_')}"
+    )
 }

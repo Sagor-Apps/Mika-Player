@@ -65,29 +65,29 @@ fun MikaSwitch(
             return@LaunchedEffect
         }
         launch {
-            squashScaleX.snapTo(1.22f)
+            squashScaleX.snapTo(1.12f)
             squashScaleX.animateTo(
                 1f,
-                spring(dampingRatio = 0.42f, stiffness = Spring.StiffnessMedium)
+                spring(dampingRatio = 0.68f, stiffness = 220f)
             )
         }
         launch {
-            squashScaleY.snapTo(0.76f)
+            squashScaleY.snapTo(0.88f)
             squashScaleY.animateTo(
                 1f,
-                spring(dampingRatio = 0.42f, stiffness = Spring.StiffnessMedium)
+                spring(dampingRatio = 0.68f, stiffness = 220f)
             )
         }
     }
 
     val pressScaleX by animateFloatAsState(
-        targetValue = if (isPressed) 1.08f else 1f,
-        animationSpec = spring(dampingRatio = 0.6f, stiffness = Spring.StiffnessMedium),
+        targetValue = if (isPressed) 1.06f else 1f,
+        animationSpec = spring(dampingRatio = 0.72f, stiffness = 260f),
         label = "mika_switch_press_x"
     )
     val pressScaleY by animateFloatAsState(
-        targetValue = if (isPressed) 0.90f else 1f,
-        animationSpec = spring(dampingRatio = 0.6f, stiffness = Spring.StiffnessMedium),
+        targetValue = if (isPressed) 0.93f else 1f,
+        animationSpec = spring(dampingRatio = 0.72f, stiffness = 260f),
         label = "mika_switch_press_y"
     )
 
@@ -98,7 +98,7 @@ fun MikaSwitch(
             checked -> MaterialTheme.colorScheme.primary
             else -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f)
         },
-        animationSpec = tween(180),
+        animationSpec = tween(360),
         label = "mika_switch_track"
     )
     val borderColor by animateColorAsState(
@@ -107,7 +107,7 @@ fun MikaSwitch(
             !enabled -> MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)
             else -> MaterialTheme.colorScheme.outline.copy(alpha = 0.55f)
         },
-        animationSpec = tween(180),
+        animationSpec = tween(360),
         label = "mika_switch_border"
     )
     val thumbColor by animateColorAsState(
@@ -116,22 +116,22 @@ fun MikaSwitch(
             !enabled -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
             else -> MaterialTheme.colorScheme.onSurfaceVariant
         },
-        animationSpec = tween(180),
+        animationSpec = tween(360),
         label = "mika_switch_thumb"
     )
 
     val thumbOffsetX by animateDpAsState(
         targetValue = if (checked) 18.dp else 0.dp,
-        animationSpec = spring(dampingRatio = 0.58f, stiffness = Spring.StiffnessMedium),
+        animationSpec = spring(dampingRatio = 0.78f, stiffness = 210f),
         label = "mika_switch_offset"
     )
     val thumbWidth by animateDpAsState(
         targetValue = when {
-            isPressed -> 24.dp
+            isPressed -> 23.dp
             checked -> 20.dp
             else -> 16.dp
         },
-        animationSpec = spring(dampingRatio = 0.55f, stiffness = Spring.StiffnessMedium),
+        animationSpec = spring(dampingRatio = 0.76f, stiffness = 220f),
         label = "mika_switch_thumb_w"
     )
     val thumbHeight by animateDpAsState(
@@ -140,7 +140,7 @@ fun MikaSwitch(
             checked -> 20.dp
             else -> 16.dp
         },
-        animationSpec = spring(dampingRatio = 0.55f, stiffness = Spring.StiffnessMedium),
+        animationSpec = spring(dampingRatio = 0.76f, stiffness = 220f),
         label = "mika_switch_thumb_h"
     )
 

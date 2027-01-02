@@ -1012,24 +1012,12 @@ fun FullPlayerScreen(
                                     .size(maxSquareSize)
                                     .aspectRatio(1f)
                                     .graphicsLayer {
-                                        val fullShift = size.width * 0.92f
+                                        val fullShift = size.width * 1.15f
                                         translationX = peekDirection * fullShift * (1f - dragFrac * 0.92f)
-                                        val s = 0.70f + 0.30f * dragFrac
+                                        val s = 0.68f + 0.32f * dragFrac
                                         scaleX = s
                                         scaleY = s
-                                        alpha = (dragFrac * 1.1f).coerceIn(0f, 0.95f)
-                                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                                            val blurPx = ((1f - dragFrac) * 28f).coerceAtLeast(0f)
-                                            renderEffect = if (blurPx > 0.6f) {
-                                                android.graphics.RenderEffect.createBlurEffect(
-                                                    blurPx,
-                                                    blurPx,
-                                                    android.graphics.Shader.TileMode.CLAMP
-                                                ).asComposeRenderEffect()
-                                            } else {
-                                                null
-                                            }
-                                        }
+                                        alpha = (dragFrac * 1.15f).coerceIn(0f, 0.95f)
                                     }
                                     .clip(RoundedCornerShape(artCorner))
                             ) {
@@ -1048,64 +1036,42 @@ fun FullPlayerScreen(
                             contentKey = { it.id },
                             transitionSpec = {
                                 val dir = if (swipeTransitionDirection > 0) 1 else -1
-                                // Incoming artwork enters smaller + blurred, then expands to full sharp size.
+                                // Incoming artwork slides fully in from the opposite side while growing and fading in.
                                 val enterAnim = slideInHorizontally(
-                                    animationSpec = tween(durationMillis = 420, easing = FastOutSlowInEasing),
+                                    animationSpec = tween(durationMillis = 440, easing = FastOutSlowInEasing),
                                     initialOffsetX = { fullWidth ->
-                                        if (dir < 0) (fullWidth * 0.68f).toInt() else -(fullWidth * 0.68f).toInt()
+                                        val distance = (fullWidth * 1.25f).toInt().coerceAtLeast(320)
+                                        if (dir < 0) distance else -distance
                                     }
-                                ) + fadeIn(animationSpec = tween(durationMillis = 360, easing = FastOutSlowInEasing)) +
-                                    scaleIn(
-                                        initialScale = 0.68f,
-                                        animationSpec = tween(durationMillis = 420, easing = FastOutSlowInEasing)
-                                    )
-                                // Outgoing artwork glides opposite direction while shrinking and fading out.
+                                ) + fadeIn(
+                                    animationSpec = tween(durationMillis = 400, easing = FastOutSlowInEasing),
+                                    initialAlpha = 0f
+                                ) + scaleIn(
+                                    initialScale = 0.62f,
+                                    animationSpec = tween(durationMillis = 440, easing = FastOutSlowInEasing)
+                                )
+                                // Outgoing artwork slides fully off-screen while shrinking and fading out.
                                 val exitAnim = slideOutHorizontally(
-                                    animationSpec = tween(durationMillis = 340, easing = FastOutSlowInEasing),
+                                    animationSpec = tween(durationMillis = 420, easing = FastOutSlowInEasing),
                                     targetOffsetX = { fullWidth ->
-                                        if (dir < 0) -(fullWidth * 0.72f).toInt() else (fullWidth * 0.72f).toInt()
+                                        val distance = (fullWidth * 1.25f).toInt().coerceAtLeast(320)
+                                        if (dir < 0) -distance else distance
                                     }
-                                ) + fadeOut(animationSpec = tween(durationMillis = 240, easing = FastOutSlowInEasing)) +
-                                    scaleOut(
-                                        targetScale = 0.66f,
-                                        animationSpec = tween(durationMillis = 340, easing = FastOutSlowInEasing)
-                                    )
+                                ) + fadeOut(
+                                    animationSpec = tween(durationMillis = 320, easing = FastOutSlowInEasing),
+                                    targetAlpha = 0f
+                                ) + scaleOut(
+                                    targetScale = 0.62f,
+                                    animationSpec = tween(durationMillis = 420, easing = FastOutSlowInEasing)
+                                )
                                 (enterAnim togetherWith exitAnim) using SizeTransform(clip = false)
                             },
                             label = "full_player_artwork"
                         ) { activeSong ->
-                            val isIncoming = activeSong.id == song.id
-                            val blurAnim = remember(activeSong.id) { Animatable(if (isIncoming) 1f else 0f) }
-                            LaunchedEffect(activeSong.id, isIncoming) {
-                                if (isIncoming) {
-                                    blurAnim.snapTo(1f)
-                                    blurAnim.animateTo(
-                                        targetValue = 0f,
-                                        animationSpec = tween(durationMillis = 420, easing = FastOutSlowInEasing)
-                                    )
-                                } else {
-                                    blurAnim.animateTo(
-                                        targetValue = 0.35f,
-                                        animationSpec = tween(durationMillis = 260, easing = FastOutSlowInEasing)
-                                    )
-                                }
-                            }
+                            val isActiveTrack = activeSong.id == song.id
                             Box(
                                 contentAlignment = Alignment.Center,
-                                modifier = Modifier.graphicsLayer {
-                                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                                        val blurPx = blurAnim.value * 36f
-                                        renderEffect = if (blurPx > 0.6f) {
-                                            android.graphics.RenderEffect.createBlurEffect(
-                                                blurPx,
-                                                blurPx,
-                                                android.graphics.Shader.TileMode.CLAMP
-                                            ).asComposeRenderEffect()
-                                        } else {
-                                            null
-                                        }
-                                    }
-                                }
+                                modifier = Modifier
                             ) {
                             if (fpConfig.vinylTurntableArtwork && !activeSong.isVideoTrack()) {
                                 // Vinyl Turntable Artwork
@@ -1116,12 +1082,12 @@ fun FullPlayerScreen(
                                         .aspectRatio(1f)
                                         .graphicsLayer {
                                             val parallaxOffset = parallaxOffsetState.value
-                                            translationX = parallaxOffset.x + animatedDragX
+                                            translationX = parallaxOffset.x + if (isActiveTrack) animatedDragX else 0f
                                             translationY = parallaxOffset.y
-                                            scaleX = dragScale
-                                            scaleY = dragScale
-                                            rotationZ = dragRotationDeg
-                                            alpha = dragAlpha
+                                            scaleX = if (isActiveTrack) dragScale else 1f
+                                            scaleY = if (isActiveTrack) dragScale else 1f
+                                            rotationZ = if (isActiveTrack) dragRotationDeg else 0f
+                                            alpha = if (isActiveTrack) dragAlpha else 1f
                                         }
                                         .pointerInput(activeSong.id, settings.playerArtworkSwipeAction) {
                                             if (settings.playerArtworkSwipeAction != ArtworkGestureAction.NONE) {
@@ -1227,12 +1193,12 @@ fun FullPlayerScreen(
                                         .size(width = fitW, height = fitH)
                                         .graphicsLayer {
                                             val parallaxOffset = parallaxOffsetState.value
-                                            translationX = parallaxOffset.x + animatedDragX
+                                            translationX = parallaxOffset.x + if (isActiveTrack) animatedDragX else 0f
                                             translationY = parallaxOffset.y
-                                            scaleX = dragScale
-                                            scaleY = dragScale
-                                            rotationZ = dragRotationDeg
-                                            alpha = dragAlpha
+                                            scaleX = if (isActiveTrack) dragScale else 1f
+                                            scaleY = if (isActiveTrack) dragScale else 1f
+                                            rotationZ = if (isActiveTrack) dragRotationDeg else 0f
+                                            alpha = if (isActiveTrack) dragAlpha else 1f
                                         }
                                         .then(
                                             artworkGlowShadowModifier(
@@ -1405,12 +1371,12 @@ fun FullPlayerScreen(
                                             .size(width = fitW, height = fitH)
                                             .graphicsLayer {
                                                 val parallaxOffset = parallaxOffsetState.value
-                                                translationX = parallaxOffset.x + animatedDragX
+                                                translationX = parallaxOffset.x + if (isActiveTrack) animatedDragX else 0f
                                                 translationY = parallaxOffset.y
-                                                scaleX = dragScale
-                                                scaleY = dragScale
-                                                rotationZ = dragRotationDeg
-                                                alpha = dragAlpha
+                                                scaleX = if (isActiveTrack) dragScale else 1f
+                                                scaleY = if (isActiveTrack) dragScale else 1f
+                                                rotationZ = if (isActiveTrack) dragRotationDeg else 0f
+                                                alpha = if (isActiveTrack) dragAlpha else 1f
                                             }
                                             .then(
                                                 artworkGlowShadowModifier(
@@ -1495,12 +1461,12 @@ fun FullPlayerScreen(
                                             .aspectRatio(1f)
                                             .graphicsLayer {
                                                 val parallaxOffset = parallaxOffsetState.value
-                                                translationX = parallaxOffset.x + animatedDragX
+                                                translationX = parallaxOffset.x + if (isActiveTrack) animatedDragX else 0f
                                                 translationY = parallaxOffset.y
-                                                scaleX = dragScale
-                                                scaleY = dragScale
-                                                rotationZ = dragRotationDeg
-                                                alpha = dragAlpha
+                                                scaleX = if (isActiveTrack) dragScale else 1f
+                                                scaleY = if (isActiveTrack) dragScale else 1f
+                                                rotationZ = if (isActiveTrack) dragRotationDeg else 0f
+                                                alpha = if (isActiveTrack) dragAlpha else 1f
                                             }
                                             .then(
                                                 artworkGlowShadowModifier(

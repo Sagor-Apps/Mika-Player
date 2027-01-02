@@ -357,7 +357,10 @@ fun HomeScreen(
             .filter { it !in settings.hiddenHomeSections }
     }
 
-    val bottomClearance = if (bottomNavVisible) 184.dp else 124.dp
+    val bottomClearance = maxOf(
+        if (bottomNavVisible) 184.dp else 124.dp,
+        dev.sagor.mika.ui.theme.LocalMikaMiniPlayerBottomInset.current + 36.dp
+    )
     val headerState = rememberMikaAutoHideHeaderState()
     LaunchedEffect(isSelectionMode) {
         if (isSelectionMode) headerState.show()

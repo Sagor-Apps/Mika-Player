@@ -88,20 +88,13 @@ internal fun SettingsHubRow(
                 modifier = Modifier.padding(end = 2.dp)
             )
         }
-        Box(
-            modifier = Modifier
-                .size(40.dp)
-                .clip(RoundedCornerShape(iconCorner))
-                .background(accent.copy(alpha = 0.14f)),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = accent,
-                modifier = Modifier.size(mikaScaledIcon(22.dp))
-            )
-        }
+        SettingsIconBadge(
+            icon = icon,
+            tint = accent,
+            size = 40.dp,
+            iconSize = 22.dp,
+            cornerRadius = iconCorner
+        )
         Column(
             modifier = Modifier.weight(1f),
             verticalArrangement = Arrangement.spacedBy(2.dp)

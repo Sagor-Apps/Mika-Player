@@ -572,7 +572,12 @@ fun AboutScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .testTag("about_screen"),
-                contentPadding = PaddingValues(start = 10.dp, end = 10.dp, top = 8.dp, bottom = 120.dp),
+                contentPadding = PaddingValues(
+                    start = 10.dp,
+                    end = 10.dp,
+                    top = 8.dp,
+                    bottom = maxOf(156.dp, dev.sagor.mika.ui.theme.LocalMikaMiniPlayerBottomInset.current + 36.dp)
+                ),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 // Hero Card with Overlapping Centered Circular Icon + Inline Developer Row

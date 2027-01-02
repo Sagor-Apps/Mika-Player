@@ -87,11 +87,9 @@ fun <T> SettingsDropdownRow(
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             if (leadingIcon != null) {
-                Icon(
-                    imageVector = leadingIcon,
-                    contentDescription = null,
-                    tint = leadingIconTint,
-                    modifier = Modifier.size(mikaScaledIcon(21.dp))
+                SettingsIconBadge(
+                    icon = leadingIcon,
+                    tint = if (leadingIconTint == MaterialTheme.colorScheme.onSurfaceVariant) accent else leadingIconTint
                 )
             }
             Column(

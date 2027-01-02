@@ -268,26 +268,33 @@ fun buildSettingsSearchCatalog(): List<SettingsSearchItem> = listOf(
         subtitle = "Apply fancy edge breathing effect (Player settings)",
         keywords = "party mode edge breathing glow effect player",
         icon = MikaIcons.MagicPen,
-        category = SettingsCategory.APPEARANCE,
-        sectionKey = "party_mode_and_resume_ui"
+        actionKey = "full_player"
     ),
     SettingsSearchItem(
         id = "party_mode_edge_colors",
         title = "Edge Colors Switching",
-        subtitle = "Cycle vibrant colors along screen edges during Party Mode",
+        subtitle = "Cycle vibrant colors along screen edges during Party Mode (Player settings)",
         keywords = "party mode edge colors switching rainbow player",
         icon = MikaIcons.Palette,
-        category = SettingsCategory.APPEARANCE,
-        sectionKey = "party_mode_and_resume_ui"
+        actionKey = "full_player"
     ),
     SettingsSearchItem(
         id = "resume_ui",
         title = "Resume button",
-        subtitle = "shows the resume button & highlights the last played item in pages like albums & playlists",
+        subtitle = "Shows the resume button & highlights the last played item in albums & playlists",
         keywords = "resume ui last played album playlist highlight button",
         icon = MikaIcons.PlayBold,
         category = SettingsCategory.APPEARANCE,
-        sectionKey = "party_mode_and_resume_ui"
+        sectionKey = "resume_ui"
+    ),
+    SettingsSearchItem(
+        id = "library_fab_action",
+        title = "Floating Action Button",
+        subtitle = "Quick Play, Shuffle, Play Next, Play Last or Search button in Library",
+        keywords = "floating action button fab library quick action",
+        icon = MikaIcons.AddCircle,
+        category = SettingsCategory.APPEARANCE,
+        sectionKey = "library_fab_action"
     ),
     SettingsSearchItem(
         id = "launcher_icon",
@@ -606,98 +613,34 @@ fun buildSettingsSearchCatalog(): List<SettingsSearchItem> = listOf(
         sectionKey = "queue_swipe"
     ),
 
-    // Navigation
-    SettingsSearchItem(
-        id = "bottom_nav",
-        title = "Enable Bottom Navigation Bar",
-        subtitle = "Toggle bottom bar, destinations vs library tabs & dock style",
-        keywords = "bottom navigation bar",
-        icon = MikaIcons.Category,
-        category = SettingsCategory.NAVIGATION,
-        sectionKey = "bottom_nav"
-    ),
-    SettingsSearchItem(
-        id = "enable_pip_modes",
-        title = "Enable Picture-in-Picture",
-        subtitle = "Choose Video, Lyrics & Artwork Picture-in-Picture modes",
-        keywords = "picture in picture pip",
-        icon = MikaIcons.PictureInPicture,
-        category = SettingsCategory.NAVIGATION,
-        sectionKey = "bottom_nav"
-    ),
-    SettingsSearchItem(
-        id = "library_fab_action",
-        title = "Floating Action Button",
-        subtitle = "Quick Play, Shuffle, Play Next, Play Last or Search button in Library",
-        keywords = "floating action button fab",
-        icon = MikaIcons.PlayBold,
-        category = SettingsCategory.NAVIGATION,
-        sectionKey = "bottom_nav"
-    ),
-    SettingsSearchItem(
-        id = "bottom_nav_style",
-        title = "Navigation Bar Style",
-        subtitle = "Capsule dock, floating pill, classic bar or minimal line",
-        keywords = "navigation bar style",
-        icon = MikaIcons.Category,
-        category = SettingsCategory.NAVIGATION,
-        sectionKey = "bottom_nav"
-    ),
+    // Navigation (matches rebuilt NavigationSettings: Tabs, Navigation Bar Style, Position)
     SettingsSearchItem(
         id = "bottom_destinations_list",
-        title = "Bottom Destinations Order",
-        subtitle = "Show, hide, or reorder bottom bar destinations",
-        keywords = "bottom destinations order hide reorder",
+        title = "Navigation Tabs & Order",
+        subtitle = "Choose which tabs appear and drag to reorder",
+        keywords = "navigation tabs bottom destinations order hide reorder visible bar",
         icon = MikaIcons.Category,
         category = SettingsCategory.NAVIGATION,
         sectionKey = "bottom_destinations",
         collapsibleGroupKey = "bottom_destinations"
     ),
     SettingsSearchItem(
-        id = "hide_top_library_tabs",
-        title = "Navigation Tabs Mode",
-        subtitle = "Switch between App Destinations and Library Tabs",
-        keywords = "navigation tabs mode hide top library tabs app destinations",
+        id = "bottom_nav_style",
+        title = "Navigation Bar Style",
+        subtitle = "Capsule dock, floating pill, classic bar or minimal line",
+        keywords = "navigation bar style capsule dock floating pill classic minimal",
         icon = MikaIcons.Category,
         category = SettingsCategory.NAVIGATION,
-        sectionKey = "bottom_nav"
+        sectionKey = "bottom_nav_style"
     ),
     SettingsSearchItem(
-        id = "visible_tabs",
-        title = "Visible Library Tabs & Order",
-        subtitle = "Show, hide or reorder Library tabs",
-        keywords = "visible tabs order",
-        icon = MikaIcons.Category,
+        id = "nav_bar_position",
+        title = "Navigation Bar Position",
+        subtitle = "Choose whether the navigation bar appears at the top or bottom",
+        keywords = "navigation bar position top bottom placement",
+        icon = MikaIcons.StyleTune,
         category = SettingsCategory.NAVIGATION,
-        sectionKey = "visible_tabs",
-        collapsibleGroupKey = "visible_tabs_list"
-    ),
-    SettingsSearchItem(
-        id = "default_startup_tab",
-        title = "Default Startup Tab",
-        subtitle = "Choose which Library tab opens on launch",
-        keywords = "default startup tab",
-        icon = MikaIcons.Category,
-        category = SettingsCategory.NAVIGATION,
-        sectionKey = "visible_tabs"
-    ),
-    SettingsSearchItem(
-        id = "tab_tap_action",
-        title = "Tab Tap Action",
-        subtitle = "Configure tap action on Library tabs",
-        keywords = "tab tap action",
-        icon = MikaIcons.Category,
-        category = SettingsCategory.NAVIGATION,
-        sectionKey = "tab_actions"
-    ),
-    SettingsSearchItem(
-        id = "tab_long_press_action",
-        title = "Tab Long-Press Action",
-        subtitle = "Configure long-press action on Library tabs",
-        keywords = "tab long press action",
-        icon = MikaIcons.Category,
-        category = SettingsCategory.NAVIGATION,
-        sectionKey = "tab_actions"
+        sectionKey = "nav_bar_position"
     ),
 
     // Audio
@@ -820,7 +763,7 @@ fun buildSettingsSearchCatalog(): List<SettingsSearchItem> = listOf(
     ),
     SettingsSearchItem(
         id = "restore_min_duration",
-        title = "Minimum track duration to restore last played position",
+        title = "Minimum duration to restore position",
         subtitle = "Only remember position for longer tracks or podcasts",
         keywords = "minimum track duration restore position",
         icon = MikaIcons.Restore,
@@ -841,7 +784,16 @@ fun buildSettingsSearchCatalog(): List<SettingsSearchItem> = listOf(
         title = "Play Alongside Other Apps",
         subtitle = "Continue playing even when another player app starts audio",
         keywords = "play alongside other apps audio focus simultaneous",
-        icon = MikaIcons.MusicNote,
+        icon = MikaIcons.AudioSquare,
+        category = SettingsCategory.PLAYBACK,
+        sectionKey = "session_focus"
+    ),
+    SettingsSearchItem(
+        id = "pause_on_zero_volume",
+        title = "Auto-Pause at Zero Volume",
+        subtitle = "Pause when media volume hits zero and resume when raised, even with screen off",
+        keywords = "auto pause zero volume mute resume screen off audio focus",
+        icon = MikaIcons.VolumeHigh,
         category = SettingsCategory.PLAYBACK,
         sectionKey = "session_focus"
     ),
@@ -1138,6 +1090,15 @@ fun buildSettingsSearchCatalog(): List<SettingsSearchItem> = listOf(
         sectionKey = "video_other"
     ),
     SettingsSearchItem(
+        id = "enable_pip_modes",
+        title = "Enable Picture-in-Picture",
+        subtitle = "Choose Video, Lyrics & Artwork Picture-in-Picture modes",
+        keywords = "picture in picture pip modes video lyrics artwork",
+        icon = MikaIcons.PictureInPicture,
+        category = SettingsCategory.VIDEO,
+        sectionKey = "video_other"
+    ),
+    SettingsSearchItem(
         id = "video_force_orientation",
         title = "Force screen orientation",
         subtitle = "Video, System, Landscape or Portrait orientation mode",
@@ -1357,23 +1318,39 @@ private fun scoreSearchEntry(
     entry: SettingsSearchItem
 ): Int {
     val title = entry.title.lowercase()
+    val subtitle = entry.subtitle.lowercase()
+    val keywords = entry.keywords.lowercase()
     val compactTitle = title.replace(Regex("[^a-z0-9]"), "")
     val titleWords = title.split(Regex("[^a-z0-9.]+")).filter { it.isNotEmpty() }
+    val secondaryWords = (subtitle + " " + keywords)
+        .split(Regex("[^a-z0-9.]+"))
+        .filter { it.isNotEmpty() }
 
     var score = 0
     when {
         title == cleanQuery -> score += 1200
         title.startsWith(cleanQuery) -> score += 850
         title.contains(cleanQuery) -> score += 620
+        subtitle.contains(cleanQuery) -> score += 320
+        keywords.contains(cleanQuery) -> score += 280
     }
 
     var matchedTokens = 0
     for (token in tokens) {
-        val tokenScore = bestTokenScore(
+        val titleScore = bestTokenScore(
             token = token,
             compactTitle = compactTitle,
             titleWords = titleWords
         )
+        val secondaryScore = if (titleScore == 0 && token.length >= 3) {
+            when {
+                secondaryWords.any { it == token } -> 55
+                secondaryWords.any { it.startsWith(token) } -> 38
+                token.length >= 4 && secondaryWords.any { it.contains(token) } -> 24
+                else -> 0
+            }
+        } else 0
+        val tokenScore = maxOf(titleScore, secondaryScore)
         if (tokenScore > 0) {
             matchedTokens++
             score += tokenScore

@@ -159,7 +159,12 @@ fun CollectionScreen(
                     modifier = Modifier
                         .fillMaxSize()
                         .testTag("collection_screen"),
-                    contentPadding = PaddingValues(start = 10.dp, end = 10.dp, top = 8.dp, bottom = 120.dp),
+                    contentPadding = PaddingValues(
+                        start = 10.dp,
+                        end = 10.dp,
+                        top = 8.dp,
+                        bottom = maxOf(156.dp, dev.sagor.mika.ui.theme.LocalMikaMiniPlayerBottomInset.current + 36.dp)
+                    ),
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                 item {

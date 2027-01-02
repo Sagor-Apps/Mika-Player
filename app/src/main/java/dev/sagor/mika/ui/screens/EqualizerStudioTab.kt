@@ -794,35 +794,43 @@ fun EqualizerStudioTab(
                             ) {
                                 EqFilterType.entries.forEach { ft ->
                                     val active = selectedBand.filterType == ft
-                                    Surface(
-                                        onClick = {
-                                            val updated = bands.toMutableList()
-                                            updated[safeSelectedIdx] = selectedBand.copy(filterType = ft)
-                                            syncBandsToHardwareAndPrefs(updated, templateName = null)
-                                        },
-                                        shape = RoundedCornerShape(50),
-                                        color = if (active) accent else MaterialTheme.colorScheme.surfaceContainerHigh,
-                                        border = BorderStroke(
-                                            1.dp,
-                                            if (active) accent else mikaColors.glassBorder.copy(alpha = 0.65f)
-                                        ),
+                                    Box(
                                         modifier = Modifier
                                             .minimumInteractiveComponentSize()
-                                            .heightIn(min = 48.dp)
-                                            .testTag("eq_filter_${ft.name.lowercase()}")
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .clickable {
+                                                val updated = bands.toMutableList()
+                                                updated[safeSelectedIdx] = selectedBand.copy(filterType = ft)
+                                                syncBandsToHardwareAndPrefs(updated, templateName = null)
+                                            }
+                                            .testTag("eq_filter_${ft.name.lowercase()}"),
+                                        contentAlignment = Alignment.Center
                                     ) {
-                                        Box(
-                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            Text(
-                                                text = ft.label,
-                                                style = MaterialTheme.typography.labelSmall.copy(
-                                                    fontWeight = if (active) FontWeight.Bold else FontWeight.Medium
-                                                ),
-                                                color = if (active) MaterialTheme.colorScheme.onPrimary else onSurface,
-                                                maxLines = 1
+                                        Surface(
+                                            shape = RoundedCornerShape(8.dp),
+                                            color = if (active) accent.copy(alpha = 0.20f) else Color.Transparent,
+                                            border = BorderStroke(
+                                                width = if (active) 1.dp else 0.8.dp,
+                                                color = if (active) accent.copy(alpha = 0.60f) else mikaColors.glassBorder.copy(alpha = 0.55f)
                                             )
+                                        ) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .heightIn(min = 30.dp)
+                                                    .padding(horizontal = 10.dp, vertical = 5.dp),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                Text(
+                                                    text = ft.label,
+                                                    style = MaterialTheme.typography.labelSmall.copy(
+                                                        fontSize = 11.sp,
+                                                        fontWeight = if (active) FontWeight.Bold else FontWeight.Medium
+                                                    ),
+                                                    color = if (active) accent else onSurface.copy(alpha = 0.84f),
+                                                    maxLines = 1,
+                                                    softWrap = false
+                                                )
+                                            }
                                         }
                                     }
                                 }
@@ -842,34 +850,43 @@ fun EqualizerStudioTab(
                                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                     EqChannelTarget.entries.forEach { ch ->
                                         val active = selectedBand.channel == ch
-                                        Surface(
-                                            onClick = {
-                                                val updated = bands.toMutableList()
-                                                updated[safeSelectedIdx] = selectedBand.copy(channel = ch)
-                                                syncBandsToHardwareAndPrefs(updated, templateName = null)
-                                            },
-                                            shape = RoundedCornerShape(50),
-                                            color = if (active) secondary.copy(alpha = 0.22f) else MaterialTheme.colorScheme.surfaceContainerHigh,
-                                            border = BorderStroke(
-                                                1.dp,
-                                                if (active) secondary else mikaColors.glassBorder.copy(alpha = 0.6f)
-                                            ),
+                                        Box(
                                             modifier = Modifier
                                                 .minimumInteractiveComponentSize()
-                                                .heightIn(min = 48.dp)
-                                                .testTag("eq_channel_${ch.name.lowercase()}")
+                                                .clip(RoundedCornerShape(8.dp))
+                                                .clickable {
+                                                    val updated = bands.toMutableList()
+                                                    updated[safeSelectedIdx] = selectedBand.copy(channel = ch)
+                                                    syncBandsToHardwareAndPrefs(updated, templateName = null)
+                                                }
+                                                .testTag("eq_channel_${ch.name.lowercase()}"),
+                                            contentAlignment = Alignment.Center
                                         ) {
-                                            Box(
-                                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                                                contentAlignment = Alignment.Center
-                                            ) {
-                                                Text(
-                                                    text = ch.label,
-                                                    style = MaterialTheme.typography.labelSmall.copy(
-                                                        fontWeight = if (active) FontWeight.Bold else FontWeight.Medium
-                                                    ),
-                                                    color = if (active) secondary else onSurface
+                                            Surface(
+                                                shape = RoundedCornerShape(8.dp),
+                                                color = if (active) secondary.copy(alpha = 0.20f) else Color.Transparent,
+                                                border = BorderStroke(
+                                                    width = if (active) 1.dp else 0.8.dp,
+                                                    color = if (active) secondary.copy(alpha = 0.60f) else mikaColors.glassBorder.copy(alpha = 0.55f)
                                                 )
+                                            ) {
+                                                Box(
+                                                    modifier = Modifier
+                                                        .heightIn(min = 30.dp)
+                                                        .padding(horizontal = 10.dp, vertical = 5.dp),
+                                                    contentAlignment = Alignment.Center
+                                                ) {
+                                                    Text(
+                                                        text = ch.label,
+                                                        style = MaterialTheme.typography.labelSmall.copy(
+                                                            fontSize = 11.sp,
+                                                            fontWeight = if (active) FontWeight.Bold else FontWeight.Medium
+                                                        ),
+                                                        color = if (active) secondary else onSurface.copy(alpha = 0.84f),
+                                                        maxLines = 1,
+                                                        softWrap = false
+                                                    )
+                                                }
                                             }
                                         }
                                     }
@@ -1361,25 +1378,26 @@ private fun ParametricEqCurveCanvas(
     val maxDb = 15f
     val dbSpan = maxDb - minDb
 
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val padPx = remember(density) { with(density) { 16.dp.toPx() } }
+
     fun nearestBandIndex(pos: Offset): Int {
-        val pad = 16f
-        val drawW = (canvasSize.width - pad * 2f).coerceAtLeast(1f)
-        val drawH = (canvasSize.height - pad * 2f).coerceAtLeast(1f)
+        val drawW = (canvasSize.width - padPx * 2f).coerceAtLeast(1f)
+        val drawH = (canvasSize.height - padPx * 2f).coerceAtLeast(1f)
         return latestBands.indices.minByOrNull { idx ->
             val b = latestBands[idx]
-            val bx = pad + EqBiquadMath.freqToNorm(b.freqHz) * drawW
-            val by = pad + (1f - ((b.gainDb - minDb) / dbSpan).coerceIn(0f, 1f)) * drawH
+            val bx = padPx + EqBiquadMath.freqToNorm(b.freqHz) * drawW
+            val by = padPx + (1f - ((b.gainDb - minDb) / dbSpan).coerceIn(0f, 1f)) * drawH
             hypot(pos.x - bx, pos.y - by)
         } ?: -1
     }
 
     fun applyBandDrag(idx: Int, pos: Offset) {
         if (!latestEnabled || idx !in latestBands.indices || canvasSize.width <= 0f || canvasSize.height <= 0f) return
-        val pad = 16f
-        val drawW = (canvasSize.width - pad * 2f).coerceAtLeast(1f)
-        val drawH = (canvasSize.height - pad * 2f).coerceAtLeast(1f)
-        val normX = ((pos.x - pad) / drawW).coerceIn(0f, 1f)
-        val normY = 1f - ((pos.y - pad) / drawH).coerceIn(0f, 1f)
+        val drawW = (canvasSize.width - padPx * 2f).coerceAtLeast(1f)
+        val drawH = (canvasSize.height - padPx * 2f).coerceAtLeast(1f)
+        val normX = ((pos.x - padPx) / drawW).coerceIn(0f, 1f)
+        val normY = 1f - ((pos.y - padPx) / drawH).coerceIn(0f, 1f)
         val newFreq = EqBiquadMath.normToFreq(normX)
         val rawGain = minDb + normY * dbSpan
         val snappedGain = if (abs(rawGain) < 0.65f) 0f else (rawGain * 2f).roundToInt() / 2f
@@ -1476,82 +1494,107 @@ private fun ParametricEqCurveCanvas(
 
         if (bands.isEmpty()) return@Canvas
 
-        // Selected band individual curve halo
-        bands.getOrNull(selectedBandIndex)?.let { sel ->
-            val steps = 80
-            val selPath = Path()
-            for (i in 0..steps) {
-                val normX = i.toFloat() / steps
-                val freq = EqBiquadMath.normToFreq(normX)
-                val db = EqBiquadMath.bandMagnitudeDb(sel, freq).coerceIn(minDb, maxDb)
-                val x = pad + normX * drawW
-                val y = pad + (1f - ((db - minDb) / dbSpan)) * drawH
-                if (i == 0) selPath.moveTo(x, y) else selPath.lineTo(x, y)
+        // Build exact band control points sorted by horizontal frequency position so the
+        // monotone cubic Hermite spline passes strictly through every band dot without drift.
+        val points = bands.mapIndexed { idx, band ->
+            val x = pad + EqBiquadMath.freqToNorm(band.freqHz) * drawW
+            val y = pad + (1f - ((band.gainDb - minDb) / dbSpan).coerceIn(0f, 1f)) * drawH
+            Triple(idx, Offset(x, y), band)
+        }.sortedWith(compareBy({ it.second.x }, { it.first }))
+
+        val bottomY = size.height - pad
+
+        // Subtle vertical fader tracks for each band (filled lower stem up to the dot)
+        points.forEach { (origIdx, pt, band) ->
+            val isSelected = origIdx == selectedBandIndex
+            val stemColor = when (band.channel) {
+                EqChannelTarget.LEFT -> activeAccent
+                EqChannelTarget.RIGHT -> activeSecondary
+                EqChannelTarget.ALL -> lerpColor(activeAccent, activeSecondary, origIdx.toFloat() / bands.lastIndex.coerceAtLeast(1))
             }
-            val selFill = Path().apply {
-                addPath(selPath)
-                lineTo(pad + drawW, zeroY)
-                lineTo(pad, zeroY)
-                close()
-            }
-            drawPath(
-                path = selFill,
-                color = activeAccent.copy(alpha = if (enabled) 0.14f else 0.05f)
+            drawLine(
+                color = (if (mikaColors.isDark) Color.White else Color.Black).copy(alpha = if (mikaColors.isDark) 0.16f else 0.18f),
+                start = Offset(pt.x, pad),
+                end = Offset(pt.x, bottomY),
+                strokeWidth = if (isSelected) 2.2.dp.toPx() else 1.5.dp.toPx(),
+                cap = StrokeCap.Round
+            )
+            drawLine(
+                color = stemColor.copy(alpha = if (enabled) (if (isSelected) 0.92f else 0.68f) else 0.35f),
+                start = Offset(pt.x, pt.y),
+                end = Offset(pt.x, bottomY),
+                strokeWidth = if (isSelected) 2.4.dp.toPx() else 1.7.dp.toPx(),
+                cap = StrokeCap.Round
             )
         }
 
-        // Combined RBJ biquad magnitude response curve
-        val steps = 96
+        // Fritsch-Carlson monotone cubic Hermite spline through exact band dots
         val curvePath = Path()
-        val hasChannelSplit = bands.any { it.channel != EqChannelTarget.ALL }
-
-        if (hasChannelSplit) {
-            val leftPath = Path()
-            val rightPath = Path()
-            for (i in 0..steps) {
-                val normX = i.toFloat() / steps
-                val freq = EqBiquadMath.normToFreq(normX)
-                val x = pad + normX * drawW
-                val dbL = EqBiquadMath.combinedResponseDb(bands, freq, preampDb, EqChannelTarget.LEFT).coerceIn(minDb, maxDb)
-                val dbR = EqBiquadMath.combinedResponseDb(bands, freq, preampDb, EqChannelTarget.RIGHT).coerceIn(minDb, maxDb)
-                val yL = pad + (1f - ((dbL - minDb) / dbSpan)) * drawH
-                val yR = pad + (1f - ((dbR - minDb) / dbSpan)) * drawH
-                if (i == 0) {
-                    leftPath.moveTo(x, yL)
-                    rightPath.moveTo(x, yR)
+        val firstPt = points.first().second
+        val lastPt = points.last().second
+        curvePath.moveTo(pad, firstPt.y)
+        if (firstPt.x > pad) {
+            curvePath.lineTo(firstPt.x, firstPt.y)
+        }
+        val n = points.size
+        if (n >= 2) {
+            val xs = FloatArray(n) { points[it].second.x }
+            val ys = FloatArray(n) { points[it].second.y }
+            val dxs = FloatArray(n - 1) { (xs[it + 1] - xs[it]).coerceAtLeast(0.001f) }
+            val dys = FloatArray(n - 1) { ys[it + 1] - ys[it] }
+            val ms = FloatArray(n - 1) { dys[it] / dxs[it] }
+            val tangents = FloatArray(n)
+            tangents[0] = ms[0]
+            tangents[n - 1] = ms[n - 2]
+            for (i in 1 until n - 1) {
+                val mPrev = ms[i - 1]
+                val mNext = ms[i]
+                if (mPrev * mNext <= 0f) {
+                    tangents[i] = 0f
                 } else {
-                    leftPath.lineTo(x, yL)
-                    rightPath.lineTo(x, yR)
+                    val w1 = 2f * dxs[i] + dxs[i - 1]
+                    val w2 = dxs[i] + 2f * dxs[i - 1]
+                    tangents[i] = (w1 + w2) / (w1 / mPrev + w2 / mNext)
                 }
             }
-            drawPath(leftPath, color = activeAccent.copy(alpha = 0.72f), style = Stroke(2.dp.toPx(), cap = StrokeCap.Round))
-            drawPath(rightPath, color = activeSecondary.copy(alpha = 0.72f), style = Stroke(2.dp.toPx(), cap = StrokeCap.Round))
+            for (i in 0 until n - 1) {
+                val x0 = xs[i]
+                val y0 = ys[i]
+                val x1 = xs[i + 1]
+                val y1 = ys[i + 1]
+                val dx = x1 - x0
+                if (dx <= 0.5f) {
+                    curvePath.lineTo(x1, y1)
+                } else {
+                    val c1x = x0 + dx / 3f
+                    val c1y = (y0 + tangents[i] * dx / 3f).coerceIn(pad, bottomY)
+                    val c2x = x1 - dx / 3f
+                    val c2y = (y1 - tangents[i + 1] * dx / 3f).coerceIn(pad, bottomY)
+                    curvePath.cubicTo(c1x, c1y, c2x, c2y, x1, y1)
+                }
+            }
+        }
+        val rightEdge = pad + drawW
+        if (lastPt.x < rightEdge) {
+            curvePath.lineTo(rightEdge, lastPt.y)
         }
 
-        for (i in 0..steps) {
-            val normX = i.toFloat() / steps
-            val freq = EqBiquadMath.normToFreq(normX)
-            val db = EqBiquadMath.combinedResponseDb(bands, freq, preampDb, EqChannelTarget.ALL).coerceIn(minDb, maxDb)
-            val x = pad + normX * drawW
-            val y = pad + (1f - ((db - minDb) / dbSpan)) * drawH
-            if (i == 0) curvePath.moveTo(x, y) else curvePath.lineTo(x, y)
-        }
         val fillPath = Path().apply {
             addPath(curvePath)
-            lineTo(pad + drawW, zeroY)
-            lineTo(pad, zeroY)
+            lineTo(rightEdge, bottomY)
+            lineTo(pad, bottomY)
             close()
         }
         drawPath(
             path = fillPath,
             brush = Brush.verticalGradient(
                 listOf(
-                    activeAccent.copy(alpha = if (enabled) 0.28f else 0.08f),
-                    activeSecondary.copy(alpha = if (enabled) 0.08f else 0.02f),
+                    activeAccent.copy(alpha = if (enabled) 0.30f else 0.09f),
+                    activeSecondary.copy(alpha = if (enabled) 0.12f else 0.03f),
                     Color.Transparent
                 ),
                 startY = pad,
-                endY = size.height - pad
+                endY = bottomY
             )
         )
         drawPath(
@@ -1560,10 +1603,8 @@ private fun ParametricEqCurveCanvas(
             style = Stroke(width = 2.8.dp.toPx(), cap = StrokeCap.Round)
         )
 
-        // Draggable parametric band nodes
-        bands.forEachIndexed { idx, band ->
-            val x = pad + EqBiquadMath.freqToNorm(band.freqHz) * drawW
-            val y = pad + (1f - ((band.gainDb - minDb) / dbSpan).coerceIn(0f, 1f)) * drawH
+        // Draggable parametric band nodes seated strictly on the curve
+        points.forEach { (idx, pt, band) ->
             val isSelected = idx == selectedBandIndex
             val isDragging = idx == draggingBandIndex
             val nodeColor = when (band.channel) {
@@ -1573,20 +1614,20 @@ private fun ParametricEqCurveCanvas(
             }
             if (isSelected || isDragging) {
                 drawCircle(
-                    color = nodeColor.copy(alpha = if (isDragging) 0.36f else 0.22f),
+                    color = nodeColor.copy(alpha = if (isDragging) 0.36f else 0.24f),
                     radius = if (isDragging) 16.dp.toPx() else 12.dp.toPx(),
-                    center = Offset(x, y)
+                    center = pt
                 )
             }
             drawCircle(
                 color = if (mikaColors.isDark) Color(0xFF0E131B) else Color.White,
-                radius = if (isSelected) 7.5.dp.toPx() else 5.5.dp.toPx(),
-                center = Offset(x, y)
+                radius = if (isSelected) 7.5.dp.toPx() else 6.0.dp.toPx(),
+                center = pt
             )
             drawCircle(
                 color = nodeColor,
-                radius = if (isSelected) 4.8.dp.toPx() else 3.5.dp.toPx(),
-                center = Offset(x, y)
+                radius = if (isSelected) 5.2.dp.toPx() else 4.2.dp.toPx(),
+                center = pt
             )
         }
     }
@@ -1647,27 +1688,39 @@ private fun FilterToggleChip(
     testTag: String
 ) {
     val mikaColors = LocalMikaColors.current
-    Surface(
-        onClick = onClick,
-        shape = RoundedCornerShape(50),
-        color = if (active) accent.copy(alpha = 0.2f) else MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.7f),
-        border = BorderStroke(1.dp, if (active) accent else mikaColors.glassBorder.copy(alpha = 0.65f)),
+    Box(
         modifier = Modifier
             .minimumInteractiveComponentSize()
-            .heightIn(min = 48.dp)
-            .testTag(testTag)
+            .clip(RoundedCornerShape(8.dp))
+            .clickable(onClick = onClick)
+            .testTag(testTag),
+        contentAlignment = Alignment.Center
     ) {
-        Box(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelSmall.copy(
-                    fontWeight = if (active) FontWeight.Bold else FontWeight.Medium
-                ),
-                color = if (active) accent else MaterialTheme.colorScheme.onSurface
+        Surface(
+            shape = RoundedCornerShape(8.dp),
+            color = if (active) accent.copy(alpha = 0.18f) else Color.Transparent,
+            border = BorderStroke(
+                width = if (active) 1.dp else 0.8.dp,
+                color = if (active) accent.copy(alpha = 0.58f) else mikaColors.glassBorder.copy(alpha = 0.55f)
             )
+        ) {
+            Box(
+                modifier = Modifier
+                    .heightIn(min = 30.dp)
+                    .padding(horizontal = 10.dp, vertical = 5.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontSize = 11.sp,
+                        fontWeight = if (active) FontWeight.Bold else FontWeight.Medium
+                    ),
+                    color = if (active) accent else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.84f),
+                    maxLines = 1,
+                    softWrap = false
+                )
+            }
         }
     }
 }
@@ -1682,37 +1735,52 @@ private fun PresetPillChip(
 ) {
     val mikaColors = LocalMikaColors.current
     val chipBg by animateColorAsState(
-        targetValue = if (selected) accent else MaterialTheme.colorScheme.surfaceContainerHighest.copy(
-            alpha = if (mikaColors.isDark) 0.72f else 0.9f
-        ),
+        targetValue = if (selected) accent.copy(alpha = 0.20f) else Color.Transparent,
         animationSpec = tween(180),
         label = "eq_preset_bg_$label"
     )
-    Surface(
-        onClick = onClick,
-        shape = RoundedCornerShape(12.dp),
-        color = chipBg,
-        border = BorderStroke(
-            width = 1.dp,
-            color = if (selected) accent else mikaColors.glassBorder.copy(alpha = 0.65f)
-        ),
+    Box(
         modifier = Modifier
             .minimumInteractiveComponentSize()
-            .heightIn(min = 48.dp)
-            .testTag(testTag)
+            .clip(RoundedCornerShape(8.dp))
+            .clickable(onClick = onClick)
+            .testTag(testTag),
+        contentAlignment = Alignment.Center
     ) {
-        Box(
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
-                maxLines = 1,
-                softWrap = false
+        Surface(
+            shape = RoundedCornerShape(8.dp),
+            color = chipBg,
+            border = BorderStroke(
+                width = if (selected) 1.dp else 0.8.dp,
+                color = if (selected) accent.copy(alpha = 0.58f) else mikaColors.glassBorder.copy(alpha = 0.55f)
             )
+        ) {
+            Row(
+                modifier = Modifier
+                    .heightIn(min = 32.dp)
+                    .padding(horizontal = 11.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(5.dp)
+            ) {
+                if (selected) {
+                    Icon(
+                        imageVector = MikaIcons.Check,
+                        contentDescription = null,
+                        tint = accent,
+                        modifier = Modifier.size(13.dp)
+                    )
+                }
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontSize = 12.sp,
+                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                    ),
+                    color = if (selected) accent else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.86f),
+                    maxLines = 1,
+                    softWrap = false
+                )
+            }
         }
     }
 }

@@ -158,6 +158,7 @@ internal fun LazyListScope.settingsNavigationCategoryItems(
                         )
                     },
                     onSelect = onSetBottomNavStyle,
+                    leadingIcon = MikaIcons.Category,
                     rowTestTag = "bottom_nav_style_dropdown",
                     popupTestTag = "bottom_nav_style_popup"
                 )
@@ -172,16 +173,28 @@ internal fun LazyListScope.settingsNavigationCategoryItems(
                         .padding(vertical = 4.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Text(
-                        text = "Position",
-                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Text(
-                        text = "Choose whether the navigation bar appears at the top or bottom",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        dev.sagor.mika.ui.screens.settings.components.SettingsIconBadge(
+                            icon = MikaIcons.StyleTune,
+                            tint = accent
+                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Position",
+                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = "Choose whether the navigation bar appears at the top or bottom",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)

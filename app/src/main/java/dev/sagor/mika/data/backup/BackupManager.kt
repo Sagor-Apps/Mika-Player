@@ -207,6 +207,7 @@ data class BackupSettingsDto(
     val jumpToFirstAfterQueue: Boolean = true,
     val previousButtonReplays: Boolean = false,
     val autoPlayOnNextPrevious: Boolean = true,
+    val pauseOnZeroVolume: Boolean = true,
     val restorePositionMinDurationMin: Int = 10,
     val killPlayerOnDismiss: String = KillPlayerOnDismissMode.IF_NOT_PLAYING.name,
     val onNotificationTap: String = NotificationTapAction.OPEN_MINIPLAYER.name,
@@ -1056,6 +1057,7 @@ object BackupManager {
         jumpToFirstAfterQueue = jumpToFirstAfterQueue,
         previousButtonReplays = previousButtonReplays,
         autoPlayOnNextPrevious = autoPlayOnNextPrevious,
+        pauseOnZeroVolume = pauseOnZeroVolume,
         restorePositionMinDurationMin = restorePositionMinDurationMin,
         killPlayerOnDismiss = killPlayerOnDismiss.name,
         onNotificationTap = onNotificationTap.name,
@@ -1285,6 +1287,7 @@ object BackupManager {
             jumpToFirstAfterQueue = jumpToFirstAfterQueue,
             previousButtonReplays = previousButtonReplays,
             autoPlayOnNextPrevious = autoPlayOnNextPrevious,
+            pauseOnZeroVolume = pauseOnZeroVolume,
             restorePositionMinDurationMin = restorePositionMinDurationMin.coerceIn(0, 60),
             killPlayerOnDismiss = runCatching { KillPlayerOnDismissMode.valueOf(killPlayerOnDismiss) }
                 .getOrDefault(KillPlayerOnDismissMode.IF_NOT_PLAYING),

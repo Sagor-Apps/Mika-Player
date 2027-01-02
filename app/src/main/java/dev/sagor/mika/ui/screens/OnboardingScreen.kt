@@ -191,23 +191,13 @@ fun buildOnboardingPermissionItems(
             isPermanentlyDenied = notificationsPermanentlyDenied && !notificationsGranted
         )
     )
-    add(
-        OnboardingPermissionItemState(
-            kind = OnboardingPermissionKind.BATTERY_OPTIMIZATION,
-            title = "Background Playback",
-            subtitle = "Exempt from battery limits to avoid audio interruptions.",
-            isRequired = false,
-            isGranted = batteryOptimizationExempt,
-            isPermanentlyDenied = false
-        )
-    )
     if (showAllFilesAccess) {
         add(
             OnboardingPermissionItemState(
                 kind = OnboardingPermissionKind.ALL_FILES_ACCESS,
                 title = "All Files Access",
-                subtitle = "Optional: manage backups, lyrics & backgrounds in Mika Player folder.",
-                isRequired = false,
+                subtitle = "Required for tag editing, copying, moving, deleting songs, backups, and file operations.",
+                isRequired = true,
                 isGranted = allFilesAccessGranted,
                 isPermanentlyDenied = false
             )
@@ -466,6 +456,14 @@ fun OnboardingScreen(
         }.distinct()
         if (missing.isNotEmpty()) {
             mediaPermissionLauncher.launch(missing.toTypedArray())
+        } else if (showAllFilesAccess && !allFilesAccessGranted) {
+            if (activity != null) {
+                AppStorageManager.requestAllFilesAccess(activity)
+            } else {
+                runCatching {
+                    context.startActivity(AppStorageManager.createManageAllFilesIntent(context))
+                }
+            }
         }
     }
 
@@ -759,7 +757,7 @@ fun OnboardingScreen(
                         }
 
                         Text(
-                            text = "Grant all required media permissions to unlock Launch.",
+                            text = "Grant all required permissions (including All Files Access) to unlock Launch.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )

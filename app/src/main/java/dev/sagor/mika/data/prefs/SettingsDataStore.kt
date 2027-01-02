@@ -207,6 +207,7 @@ class SettingsDataStore(private val context: Context) {
         val JUMP_TO_FIRST_AFTER_QUEUE = booleanPreferencesKey("jump_to_first_after_queue")
         val PREVIOUS_BUTTON_REPLAYS = booleanPreferencesKey("previous_button_replays")
         val AUTO_PLAY_ON_NEXT_PREVIOUS = booleanPreferencesKey("auto_play_on_next_previous")
+        val PAUSE_ON_ZERO_VOLUME = booleanPreferencesKey("pause_on_zero_volume")
         val RESTORE_MIN_DURATION_MIN = intPreferencesKey("restore_min_duration_min")
         val KILL_PLAYER_ON_DISMISS = stringPreferencesKey("kill_player_on_dismiss")
         val ON_NOTIFICATION_TAP = stringPreferencesKey("on_notification_tap")
@@ -592,6 +593,7 @@ class SettingsDataStore(private val context: Context) {
             jumpToFirstAfterQueue = prefs[Keys.JUMP_TO_FIRST_AFTER_QUEUE] ?: true,
             previousButtonReplays = prefs[Keys.PREVIOUS_BUTTON_REPLAYS] ?: false,
             autoPlayOnNextPrevious = prefs[Keys.AUTO_PLAY_ON_NEXT_PREVIOUS] ?: true,
+            pauseOnZeroVolume = prefs[Keys.PAUSE_ON_ZERO_VOLUME] ?: true,
             restorePositionMinDurationMin = (prefs[Keys.RESTORE_MIN_DURATION_MIN] ?: 10).coerceIn(0, 60),
             killPlayerOnDismiss = prefs[Keys.KILL_PLAYER_ON_DISMISS]?.let {
                 runCatching { KillPlayerOnDismissMode.valueOf(it) }.getOrNull()
@@ -1063,6 +1065,10 @@ class SettingsDataStore(private val context: Context) {
 
     suspend fun updateSkipSilence(enabled: Boolean) {
         context.mikaDataStore.edit { it[Keys.SKIP_SILENCE] = enabled }
+    }
+
+    suspend fun updatePauseOnZeroVolume(enabled: Boolean) {
+        context.mikaDataStore.edit { it[Keys.PAUSE_ON_ZERO_VOLUME] = enabled }
     }
 
     suspend fun updateCrossfadeEnabled(enabled: Boolean) {
@@ -2102,6 +2108,7 @@ class SettingsDataStore(private val context: Context) {
             it[Keys.JUMP_TO_FIRST_AFTER_QUEUE] = restored.jumpToFirstAfterQueue
             it[Keys.PREVIOUS_BUTTON_REPLAYS] = restored.previousButtonReplays
             it[Keys.AUTO_PLAY_ON_NEXT_PREVIOUS] = restored.autoPlayOnNextPrevious
+            it[Keys.PAUSE_ON_ZERO_VOLUME] = restored.pauseOnZeroVolume
             it[Keys.RESTORE_MIN_DURATION_MIN] = restored.restorePositionMinDurationMin.coerceIn(0, 60)
             it[Keys.KILL_PLAYER_ON_DISMISS] = restored.killPlayerOnDismiss.name
             it[Keys.ON_NOTIFICATION_TAP] = restored.onNotificationTap.name

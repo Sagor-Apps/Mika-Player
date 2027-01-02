@@ -44,11 +44,9 @@ internal fun SettingsIconSwitchRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.size(mikaScaledIcon(20.dp))
+        SettingsIconBadge(
+            icon = icon,
+            tint = MaterialTheme.colorScheme.primary
         )
         Column(
             modifier = Modifier.weight(1f),

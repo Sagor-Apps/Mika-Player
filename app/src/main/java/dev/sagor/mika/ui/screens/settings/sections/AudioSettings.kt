@@ -67,6 +67,7 @@ internal fun LazyListScope.settingsAudioCategoryItems(
     onSetRestorePositionMinDurationMin: (Int) -> Unit,
     onSetRememberLastPosition: (Boolean) -> Unit,
     onSetAllowSimultaneousPlayback: (Boolean) -> Unit,
+    onSetPauseOnZeroVolume: (Boolean) -> Unit = {},
     onSetAutoPlayOnNextPrevious: (Boolean) -> Unit = {},
     onSetKillPlayerOnDismiss: (KillPlayerOnDismissMode) -> Unit = {},
     onSetOnNotificationTap: (NotificationTapAction) -> Unit = {},
@@ -118,7 +119,8 @@ internal fun LazyListScope.settingsAudioCategoryItems(
                 SettingsSwitchRow(
                     title = "Remember Last Position",
                     checked = settings.rememberLastPosition,
-                    onCheckedChange = onSetRememberLastPosition
+                    onCheckedChange = onSetRememberLastPosition,
+                    icon = MikaIcons.Restore
                 )
             }
 
@@ -128,7 +130,19 @@ internal fun LazyListScope.settingsAudioCategoryItems(
                     subtitle = "Continue playing even when another player app starts audio",
                     checked = settings.allowSimultaneousPlayback,
                     onCheckedChange = onSetAllowSimultaneousPlayback,
+                    icon = MikaIcons.AudioSquare,
                     modifier = Modifier.testTag("simultaneous_playback_switch")
+                )
+            }
+
+            SettingsHighlightableRow(highlighted = activeHighlightKey == "pause_on_zero_volume") {
+                SettingsSwitchRowWithSubtitle(
+                    title = "Auto-Pause at Zero Volume",
+                    subtitle = "Pause when media volume hits zero and resume when raised, even with screen off",
+                    checked = settings.pauseOnZeroVolume,
+                    onCheckedChange = onSetPauseOnZeroVolume,
+                    icon = MikaIcons.VolumeHigh,
+                    modifier = Modifier.testTag("pause_on_zero_volume_switch")
                 )
             }
         }
@@ -155,17 +169,16 @@ fun PlaybackAudioAndQueueExtras(
     onToggleAutoPlayOnNextPrevious: (Boolean) -> Unit = {},
     activeHighlightKey: String? = null
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Surface(
-            shape = RoundedCornerShape(12.dp),
-            color = MaterialTheme.colorScheme.surfaceContainerLow,
-            border = androidx.compose.foundation.BorderStroke(
-                1.dp,
-                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
-            )
-        ) {
-            Column(modifier = Modifier.padding(vertical = 4.dp)) {
-                SettingsHighlightableRow(highlighted = activeHighlightKey == "skip_silence") {
+    Surface(
+        shape = dev.sagor.mika.ui.theme.mikaRoundedShape(),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        border = androidx.compose.foundation.BorderStroke(
+            1.dp,
+            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
+        )
+    ) {
+        Column(modifier = Modifier.padding(vertical = 4.dp)) {
+            SettingsHighlightableRow(highlighted = activeHighlightKey == "skip_silence") {
                     ExtrasSwitchRow(
                         icon = MikaIcons.NextBold,
                         title = "Skip Silence",
@@ -287,18 +300,11 @@ fun PlaybackAudioAndQueueExtras(
                         }
                     }
                 }
-            }
-        }
-
-        Surface(
-            shape = RoundedCornerShape(12.dp),
-            color = MaterialTheme.colorScheme.surfaceContainerLow,
-            border = androidx.compose.foundation.BorderStroke(
-                1.dp,
-                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
-            )
-        ) {
-            Column(modifier = Modifier.padding(vertical = 4.dp)) {
+                HorizontalDivider(
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 2.dp),
+                    thickness = 0.75.dp,
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.30f)
+                )
                 SettingsHighlightableRow(highlighted = activeHighlightKey == "play_pause_fade") {
                     ExtrasSwitchRow(
                         icon = MikaIcons.PauseBold,
@@ -382,18 +388,11 @@ fun PlaybackAudioAndQueueExtras(
                         }
                     }
                 }
-            }
-        }
-
-        Surface(
-            shape = dev.sagor.mika.ui.theme.mikaRoundedShape(),
-            color = MaterialTheme.colorScheme.surfaceContainerLow,
-            border = androidx.compose.foundation.BorderStroke(
-                1.dp,
-                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
-            )
-        ) {
-            Column(modifier = Modifier.padding(vertical = 6.dp)) {
+                HorizontalDivider(
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 2.dp),
+                    thickness = 0.75.dp,
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.30f)
+                )
                 SettingsHighlightableRow(highlighted = activeHighlightKey == "jump_first_after_queue") {
                     ExtrasSwitchRow(
                         icon = MikaIcons.Repeat,
@@ -489,4 +488,3 @@ fun PlaybackAudioAndQueueExtras(
             }
         }
     }
-}

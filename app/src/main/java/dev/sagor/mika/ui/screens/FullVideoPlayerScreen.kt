@@ -50,6 +50,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -389,10 +390,12 @@ fun FullVideoPlayerScreen(
     onSkipPrevious: () -> Unit,
     onSetSpeed: (Float) -> Unit,
     onCycleResizeMode: () -> Unit,
+    onSetResizeMode: ((VideoResizeMode) -> Unit)? = null,
     onToggleLock: () -> Unit,
     onToggleMute: () -> Unit = {},
     onToggleLoop: () -> Unit = {},
     onCycleRepeatMode: (() -> Unit)? = null,
+    onSetRepeatMode: ((RepeatMode) -> Unit)? = null,
     isInPipMode: Boolean = false,
     onEnterPip: (() -> Unit)? = null,
     onVideoSurfaceBoundsChanged: (Rect?) -> Unit = {},
@@ -468,6 +471,9 @@ fun FullVideoPlayerScreen(
     }
     var showMoreMenu by remember { mutableStateOf(false) }
     var showSpeedDialog by remember { mutableStateOf(false) }
+    var showDockSpeedMenu by remember { mutableStateOf(false) }
+    var showDockRepeatMenu by remember { mutableStateOf(false) }
+    var showDockZoomMenu by remember { mutableStateOf(false) }
     var showSoundControlOverlay by remember { mutableStateOf(false) }
     var showQueuePanel by remember { mutableStateOf(false) }
     var showAudioSheet by remember { mutableStateOf(false) }
@@ -843,6 +849,9 @@ fun FullVideoPlayerScreen(
     BackHandler(enabled = !isInPipMode) {
         when {
             showMoreMenu -> showMoreMenu = false
+            showDockSpeedMenu -> showDockSpeedMenu = false
+            showDockRepeatMenu -> showDockRepeatMenu = false
+            showDockZoomMenu -> showDockZoomMenu = false
             showSpeedDialog -> showSpeedDialog = false
             showSoundControlOverlay -> showSoundControlOverlay = false
             showQueuePanel -> showQueuePanel = false
@@ -859,6 +868,9 @@ fun FullVideoPlayerScreen(
     val shouldAutoHideControls = controlsVisible &&
         videoState.isPlaying &&
         !showMoreMenu &&
+        !showDockSpeedMenu &&
+        !showDockRepeatMenu &&
+        !showDockZoomMenu &&
         !showSpeedDialog &&
         !showSoundControlOverlay &&
         !showQueuePanel &&
@@ -2310,7 +2322,10 @@ fun FullVideoPlayerScreen(
                             onDismissRequest = { showSpeedDialog = false },
                             modifier = Modifier.testTag("video_speed_menu")
                         ) {
-                            listOf(0.25f, 0.5f, 0.75f, 1.0f, 1.25f, 1.5f, 1.75f, 2.0f, 2.5f).forEach { spd ->
+                            listOf(
+                                0.25f, 0.5f, 0.65f, 0.75f, 0.85f, 0.9f, 1.0f,
+                                1.1f, 1.25f, 1.35f, 1.5f, 1.75f, 2.0f, 2.25f, 2.5f, 3.0f, 4.0f
+                            ).forEach { spd ->
                                 val selected = abs(videoState.playbackSpeed - spd) < 0.02f
                                 val labelText = when (spd) {
                                     1.0f -> "1.0x (Normal)"
@@ -2505,7 +2520,7 @@ fun FullVideoPlayerScreen(
                             }
                         }
 
-                        // Bottom-right borderless chip: Rotate, Sound Control, Repeat, Aspect Ratio / Zoom
+                        // Bottom-right borderless chip: Rotate, Speed, Repeat (long-press menu), Aspect Ratio / Zoom (long-press menu)
                         Surface(
                             shape = RoundedCornerShape(50),
                             color = Color.Black.copy(alpha = 0.36f),
@@ -2527,67 +2542,205 @@ fun FullVideoPlayerScreen(
                                     },
                                     modifier = Modifier.testTag("video_dock_rotate_button")
                                 )
-                                VideoDockQuickActionButton(
-                                    icon = MikaIcons.SoundControl,
-                                    contentDescription = "Speed & Sound (double-tap to reset)",
-                                    active = showSoundControlOverlay,
-                                    accent = accent,
-                                    borderless = true,
-                                    onClick = {
-                                        bumpInteraction()
-                                        if (soundControlContent != null) {
-                                            showSoundControlOverlay = true
-                                        } else {
-                                            showSpeedDialog = true
-                                        }
-                                    },
-                                    onDoubleClick = onResetSoundControl?.let { reset ->
-                                        {
+                                Box {
+                                    VideoDockQuickActionButton(
+                                        icon = MikaIcons.Speedometer,
+                                        contentDescription = "Playback speed (${String.format(Locale.US, "%.2gx", videoState.playbackSpeed)})",
+                                        active = abs(videoState.playbackSpeed - 1.0f) > 0.02f || showDockSpeedMenu,
+                                        accent = accent,
+                                        borderless = true,
+                                        onClick = {
                                             bumpInteraction()
-                                            reset()
+                                            showDockSpeedMenu = true
+                                        },
+                                        onDoubleClick = {
+                                            bumpInteraction()
+                                            onSetSpeed(1.0f)
+                                            showTransientHud(VideoHudMode.ACTION, "1.0x Normal")
+                                        },
+                                        modifier = Modifier.testTag("video_dock_speed_button")
+                                    )
+                                    MikaDropdownMenu(
+                                        expanded = showDockSpeedMenu && !isInPipMode,
+                                        onDismissRequest = { showDockSpeedMenu = false },
+                                        modifier = Modifier.testTag("video_dock_speed_menu")
+                                    ) {
+                                        listOf(
+                                            0.25f, 0.5f, 0.65f, 0.75f, 0.85f, 0.9f, 1.0f,
+                                            1.1f, 1.25f, 1.35f, 1.5f, 1.75f, 2.0f, 2.25f, 2.5f, 3.0f, 4.0f
+                                        ).forEach { spd ->
+                                            val selected = abs(videoState.playbackSpeed - spd) < 0.02f
+                                            val labelText = if (spd == 1.0f) "1.0x (Normal)" else String.format(Locale.US, "%.2gx", spd)
+                                            MikaDropdownMenuItem(
+                                                selected = selected,
+                                                text = { Text(labelText) },
+                                                leadingIcon = {
+                                                    Icon(
+                                                        imageVector = if (selected) MikaIcons.Check else MikaIcons.Speedometer,
+                                                        contentDescription = if (selected) "Selected" else null,
+                                                        modifier = Modifier.size(18.dp)
+                                                    )
+                                                },
+                                                onClick = {
+                                                    showDockSpeedMenu = false
+                                                    bumpInteraction()
+                                                    onSetSpeed(spd)
+                                                    showTransientHud(VideoHudMode.ACTION, labelText)
+                                                },
+                                                modifier = Modifier.testTag("video_dock_speed_option_${spd.toString().replace('.', '_')}")
+                                            )
                                         }
-                                    },
-                                    modifier = Modifier.testTag("video_dock_sound_control_button")
-                                )
+                                    }
+                                }
                                 val handleRepeatCycle = onCycleRepeatMode ?: onToggleLoop
-                                VideoDockQuickActionButton(
-                                    icon = if (videoState.repeatMode == RepeatMode.ONE) {
-                                        MikaIcons.RepeatOne
-                                    } else {
-                                        MikaIcons.Repeat
-                                    },
-                                    contentDescription = when (videoState.repeatMode) {
-                                        RepeatMode.OFF -> "Repeat off"
-                                        RepeatMode.ALL -> "Repeat all"
-                                        RepeatMode.ONE -> "Repeat one"
-                                    },
-                                    active = videoState.repeatMode != RepeatMode.OFF,
-                                    accent = accent,
-                                    borderless = true,
-                                    onClick = {
-                                        bumpInteraction()
-                                        handleRepeatCycle()
-                                    },
-                                    modifier = Modifier.testTag("video_dock_loop_button")
-                                )
-                                VideoDockQuickActionButton(
-                                    icon = MikaIcons.AspectRatio,
-                                    contentDescription = "Aspect ratio (${videoState.resizeMode.label})",
-                                    active = videoState.resizeMode != VideoResizeMode.FIT,
-                                    accent = accent,
-                                    borderless = true,
-                                    onClick = {
-                                        bumpInteraction()
-                                        userZoomScale = 1f
-                                        userPanOffsetX = 0f
-                                        userPanOffsetY = 0f
-                                        val nextModes = VideoResizeMode.entries
-                                        val nextLabel = nextModes[(nextModes.indexOf(videoState.resizeMode) + 1) % nextModes.size].label
-                                        onCycleResizeMode()
-                                        showTransientHud(VideoHudMode.ACTION, nextLabel)
-                                    },
-                                    modifier = Modifier.testTag("video_dock_aspect_ratio_button")
-                                )
+                                Box {
+                                    VideoDockQuickActionButton(
+                                        icon = if (videoState.repeatMode == RepeatMode.ONE) {
+                                            MikaIcons.RepeatOne
+                                        } else {
+                                            MikaIcons.Repeat
+                                        },
+                                        contentDescription = when (videoState.repeatMode) {
+                                            RepeatMode.OFF -> "Repeat off (long-press for options)"
+                                            RepeatMode.ALL -> "Repeat all (long-press for options)"
+                                            RepeatMode.ONE -> "Repeat one (long-press for options)"
+                                        },
+                                        active = videoState.repeatMode != RepeatMode.OFF || showDockRepeatMenu,
+                                        accent = accent,
+                                        borderless = true,
+                                        onClick = {
+                                            bumpInteraction()
+                                            handleRepeatCycle()
+                                        },
+                                        onLongClick = {
+                                            bumpInteraction()
+                                            showDockRepeatMenu = true
+                                        },
+                                        modifier = Modifier.testTag("video_dock_loop_button")
+                                    )
+                                    MikaDropdownMenu(
+                                        expanded = showDockRepeatMenu && !isInPipMode,
+                                        onDismissRequest = { showDockRepeatMenu = false },
+                                        minWidth = 220.dp,
+                                        shape = RoundedCornerShape(18.dp),
+                                        contentPadding = PaddingValues(6.dp),
+                                        modifier = Modifier.testTag("video_repeat_popup_menu")
+                                    ) {
+                                        val selectMode: (RepeatMode, String) -> Unit = { mode, label ->
+                                            showDockRepeatMenu = false
+                                            bumpInteraction()
+                                            if (onSetRepeatMode != null) {
+                                                onSetRepeatMode(mode)
+                                            } else {
+                                                var guard = 0
+                                                while (videoState.repeatMode != mode && guard < 3) {
+                                                    handleRepeatCycle()
+                                                    guard++
+                                                }
+                                            }
+                                            showTransientHud(VideoHudMode.ACTION, label)
+                                        }
+                                        // Same order/sequence as FullPlayerScreen's repeat menu
+                                        MikaDropdownMenuItem(
+                                            selected = videoState.repeatMode == RepeatMode.OFF,
+                                            leadingIcon = {
+                                                Box(contentAlignment = Alignment.Center, modifier = Modifier.size(18.dp)) {
+                                                    Icon(MikaIcons.Repeat, null, modifier = Modifier.size(17.dp))
+                                                    Icon(MikaIcons.Remove, null, modifier = Modifier.size(7.dp))
+                                                }
+                                            },
+                                            text = { Text("Stop on Last Track", maxLines = 1, softWrap = false) },
+                                            trailingIcon = if (videoState.repeatMode == RepeatMode.OFF) {
+                                                { Icon(MikaIcons.Check, contentDescription = "Selected", modifier = Modifier.size(16.dp)) }
+                                            } else null,
+                                            onClick = { selectMode(RepeatMode.OFF, "Repeat off") },
+                                            modifier = Modifier.testTag("video_repeat_option_stop_last")
+                                        )
+                                        MikaDropdownMenuItem(
+                                            selected = videoState.repeatMode == RepeatMode.ONE,
+                                            leadingIcon = { Icon(MikaIcons.RepeatOne, null, modifier = Modifier.size(17.dp)) },
+                                            text = { Text("Repeat Current Track", maxLines = 1, softWrap = false) },
+                                            trailingIcon = if (videoState.repeatMode == RepeatMode.ONE) {
+                                                { Icon(MikaIcons.Check, contentDescription = "Selected", modifier = Modifier.size(16.dp)) }
+                                            } else null,
+                                            onClick = { selectMode(RepeatMode.ONE, "Repeat one") },
+                                            modifier = Modifier.testTag("video_repeat_option_current_track")
+                                        )
+                                        MikaDropdownDivider()
+                                        MikaDropdownMenuItem(
+                                            selected = videoState.repeatMode == RepeatMode.ALL,
+                                            leadingIcon = { Icon(MikaIcons.Repeat, null, modifier = Modifier.size(17.dp)) },
+                                            text = { Text("Repeat All Queue", maxLines = 1, softWrap = false) },
+                                            trailingIcon = if (videoState.repeatMode == RepeatMode.ALL) {
+                                                { Icon(MikaIcons.Check, contentDescription = "Selected", modifier = Modifier.size(16.dp)) }
+                                            } else null,
+                                            onClick = { selectMode(RepeatMode.ALL, "Repeat all") },
+                                            modifier = Modifier.testTag("video_repeat_option_all_queue")
+                                        )
+                                    }
+                                }
+                                Box {
+                                    VideoDockQuickActionButton(
+                                        icon = MikaIcons.AspectRatio,
+                                        contentDescription = "Aspect ratio (${videoState.resizeMode.label}, long-press for options)",
+                                        active = videoState.resizeMode != VideoResizeMode.FIT || showDockZoomMenu,
+                                        accent = accent,
+                                        borderless = true,
+                                        onClick = {
+                                            bumpInteraction()
+                                            userZoomScale = 1f
+                                            userPanOffsetX = 0f
+                                            userPanOffsetY = 0f
+                                            val nextModes = VideoResizeMode.entries
+                                            val nextLabel = nextModes[(nextModes.indexOf(videoState.resizeMode) + 1) % nextModes.size].label
+                                            onCycleResizeMode()
+                                            showTransientHud(VideoHudMode.ACTION, nextLabel)
+                                        },
+                                        onLongClick = {
+                                            bumpInteraction()
+                                            showDockZoomMenu = true
+                                        },
+                                        modifier = Modifier.testTag("video_dock_aspect_ratio_button")
+                                    )
+                                    MikaDropdownMenu(
+                                        expanded = showDockZoomMenu && !isInPipMode,
+                                        onDismissRequest = { showDockZoomMenu = false },
+                                        minWidth = 180.dp,
+                                        shape = RoundedCornerShape(16.dp),
+                                        modifier = Modifier.testTag("video_zoom_popup_menu")
+                                    ) {
+                                        VideoResizeMode.entries.forEach { mode ->
+                                            val selected = videoState.resizeMode == mode
+                                            MikaDropdownMenuItem(
+                                                selected = selected,
+                                                leadingIcon = {
+                                                    Icon(
+                                                        imageVector = if (selected) MikaIcons.Check else MikaIcons.AspectRatio,
+                                                        contentDescription = if (selected) "Selected" else null,
+                                                        modifier = Modifier.size(17.dp)
+                                                    )
+                                                },
+                                                text = { Text(mode.label, maxLines = 1, softWrap = false) },
+                                                onClick = {
+                                                    showDockZoomMenu = false
+                                                    bumpInteraction()
+                                                    userZoomScale = 1f
+                                                    userPanOffsetX = 0f
+                                                    userPanOffsetY = 0f
+                                                    if (onSetResizeMode != null) {
+                                                        onSetResizeMode(mode)
+                                                    } else {
+                                                        val modes = VideoResizeMode.entries
+                                                        val steps = (modes.indexOf(mode) - modes.indexOf(videoState.resizeMode) + modes.size) % modes.size
+                                                        repeat(steps) { onCycleResizeMode() }
+                                                    }
+                                                    showTransientHud(VideoHudMode.ACTION, mode.label)
+                                                },
+                                                modifier = Modifier.testTag("video_zoom_option_${mode.name.lowercase()}")
+                                            )
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
@@ -3072,6 +3225,7 @@ private fun VideoOverlayCircleButton(
     iconSize: androidx.compose.ui.unit.Dp,
     onClick: () -> Unit,
     onDoubleClick: (() -> Unit)? = null,
+    onLongClick: (() -> Unit)? = null,
     enabled: Boolean = true,
     borderless: Boolean = false,
     modifier: Modifier = Modifier
@@ -3095,7 +3249,7 @@ private fun VideoOverlayCircleButton(
             }
             .clip(CircleShape)
             .then(
-                if (onDoubleClick != null) {
+                if (onDoubleClick != null || onLongClick != null) {
                     Modifier.combinedClickable(
                         enabled = enabled,
                         interactionSource = interactionSource,
@@ -3104,9 +3258,17 @@ private fun VideoOverlayCircleButton(
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             onClick()
                         },
-                        onDoubleClick = {
-                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                            onDoubleClick()
+                        onDoubleClick = onDoubleClick?.let { dc ->
+                            {
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                dc()
+                            }
+                        },
+                        onLongClick = onLongClick?.let { lc ->
+                            {
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                lc()
+                            }
                         }
                     )
                 } else {
@@ -3165,6 +3327,7 @@ private fun VideoDockQuickActionButton(
     accent: Color,
     onClick: () -> Unit,
     onDoubleClick: (() -> Unit)? = null,
+    onLongClick: (() -> Unit)? = null,
     enabled: Boolean = true,
     borderless: Boolean = false,
     modifier: Modifier = Modifier
@@ -3178,6 +3341,7 @@ private fun VideoDockQuickActionButton(
         iconSize = 18.dp,
         onClick = onClick,
         onDoubleClick = onDoubleClick,
+        onLongClick = onLongClick,
         enabled = enabled,
         borderless = borderless,
         modifier = modifier

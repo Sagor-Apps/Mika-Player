@@ -613,7 +613,10 @@ fun FoldersScreen(
                     start = 10.dp,
                     end = 10.dp,
                     top = 4.dp,
-                    bottom = if (bottomNavVisible) 180.dp else 120.dp
+                    bottom = maxOf(
+                        if (bottomNavVisible) 180.dp else 136.dp,
+                        dev.sagor.mika.ui.theme.LocalMikaMiniPlayerBottomInset.current + 36.dp
+                    )
                 ),
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {

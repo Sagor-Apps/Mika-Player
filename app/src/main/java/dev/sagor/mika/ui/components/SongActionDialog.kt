@@ -99,8 +99,8 @@ fun SongActionDialog(
     // Multi-selection specific callbacks
     onHideSongs: () -> Unit,
     onShareSongs: () -> Unit,
-    // Optional format conversion / audio extraction callback (single item only)
-    onConvertMedia: (() -> Unit)? = null
+    // Merged Copy/Move chooser callback (replaces Play icon in bottom quick-action row)
+    onCopyOrMove: (() -> Unit)? = null
 ) {
     if (songs.isEmpty()) return
     val mikaColors = LocalMikaColors.current
@@ -367,24 +367,10 @@ fun SongActionDialog(
                                 onTrailingClick = { closeWithAnimation(onOpenLyricsEditor) },
                                 modifier = Modifier.testTag("song_action_edit_tags")
                             )
-                            if (onConvertMedia != null) {
-                                val isVideoTarget = song.mimeType.startsWith("video/", ignoreCase = true)
-                                SongActionMenuRow(
-                                    icon = if (isVideoTarget) MikaIcons.AudioSquare else MikaIcons.SwapHorizontal,
-                                    title = if (isVideoTarget) "Extract Audio" else "Convert Format",
-                                    subtitle = if (isVideoTarget) {
-                                        "Save audio track as M4A, WAV or OGG"
-                                    } else {
-                                        "Convert to M4A, WAV or OGG"
-                                    },
-                                    onRowClick = { closeWithAnimation(onConvertMedia) },
-                                    modifier = Modifier.testTag("song_action_convert_media")
-                                )
-                            }
                             SongActionMenuRow(
                                 icon = MikaIcons.StyleTune,
                                 title = "Advanced",
-                                subtitle = "Clear, Move, Rename, Hide, Re-index & more",
+                                subtitle = "Convert, Copy/Move, Rename, Hide & more",
                                 onRowClick = { closeWithAnimation(onOpenAdvanced) },
                                 modifier = Modifier.testTag("song_action_advanced")
                             )
@@ -418,14 +404,25 @@ fun SongActionDialog(
                                         onClick = { closeWithAnimation(onAddToPlaylist) },
                                         modifier = Modifier.testTag("quick_action_playlist")
                                     )
-                                    QuickActionIconButton(
-                                        icon = MikaIcons.PlayLinear,
-                                        contentDescription = "Play",
-                                        tint = MaterialTheme.colorScheme.onSurface,
-                                        containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
-                                        onClick = { closeWithAnimation(onPlayNow) },
-                                        modifier = Modifier.testTag("quick_action_play")
-                                    )
+                                    if (onCopyOrMove != null) {
+                                        QuickActionIconButton(
+                                            icon = MikaIcons.FolderMove,
+                                            contentDescription = "Copy or move",
+                                            tint = MaterialTheme.colorScheme.onSurface,
+                                            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
+                                            onClick = { closeWithAnimation(onCopyOrMove) },
+                                            modifier = Modifier.testTag("quick_action_copy_move")
+                                        )
+                                    } else {
+                                        QuickActionIconButton(
+                                            icon = MikaIcons.PlayLinear,
+                                            contentDescription = "Play",
+                                            tint = MaterialTheme.colorScheme.onSurface,
+                                            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
+                                            onClick = { closeWithAnimation(onPlayNow) },
+                                            modifier = Modifier.testTag("quick_action_play")
+                                        )
+                                    }
                                     QuickActionIconButton(
                                         icon = if (isFavorite) MikaIcons.HeartBold else MikaIcons.HeartLinear,
                                         contentDescription = if (isFavorite) "Remove from favorites" else "Add to favorites",
